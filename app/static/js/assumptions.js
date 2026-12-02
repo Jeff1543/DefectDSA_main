@@ -159,7 +159,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function card(t) {
     const kind = t.status === "met" ? "ok" : t.status === "not_met" ? "fail" : t.status === "info" ? "info" : "na";
-    const badge = { ok: "TERPENUHI", fail: "TIDAK TERPENUHI", info: "TIDAK DAPAT DIUJI", na: "TIDAK DAPAT DIEVALUASI" }[kind];
+    const badge = { ok: "TERPENUHI", fail: "TIDAK TERPENUHI", info: "TIDAK DAPAT DIEVALUASI", na: "TIDAK DAPAT DIEVALUASI" }[kind];
     const hyp = t.h0
       ? `<div class="as-hyp"><div><b>H0</b> (hipotesis nol): ${esc(t.h0)}</div><div><b>H1</b> (hipotesis alternatif): ${esc(t.h1)}</div></div>`
       : "";
@@ -266,11 +266,12 @@ document.addEventListener("DOMContentLoaded", () => {
         <h4>${headline}</h4>
         <div class="big">${met.length} / ${met.length + bad.length}</div>
         <p>asumsi terpenuhi</p>
-        <div class="as-bar" aria-hidden="true">${seg(met.length, "b-met")}${seg(bad.length, "b-bad")}</div>
+        <div class="as-bar" aria-hidden="true">${seg(met.length, "b-met")}${seg(bad.length, "b-bad")}${seg(manual.length + na.length, "b-man")}</div>
         <ul class="as-counts">
           <li><span>Total asumsi</span><b>${total}</b></li>
           <li><span>Asumsi terpenuhi</span><b>${met.length}</b></li>
           <li><span>Asumsi tidak terpenuhi</span><b>${bad.length}</b></li>
+          <li><span>Tidak dapat dievaluasi</span><b>${manual.length + na.length}</b></li>
         </ul>
         ${met.length ? `<div class="as-sub">YANG SUDAH TERPENUHI</div>${list(met)}` : ""}
         ${bad.length ? `<div class="as-sub">YANG PERLU DIPERHATIKAN</div><div class="as-check bad">${list(bad)}</div>` : ""}
