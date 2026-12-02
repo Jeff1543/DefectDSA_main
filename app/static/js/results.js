@@ -56,7 +56,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const metText = isReg
     ? ""
     : a.tests.length
-    ? `${metCount} dari ${a.tests.filter((t) => t.status === "met" || t.status === "not_met").length} asumsi yang dapat diuji terpenuhi${manualCount ? ` (${manualCount} dinilai mandiri / tidak dapat diuji)` : ""}${a.assumptions_met ? "." : ". Lihat catatan kehati-hatian."}`
+    ? `${metCount} dari ${a.tests.filter((t) => t.status === "met" || t.status === "not_met").length} asumsi yang dapat diuji terpenuhi${manualCount ? ` (${manualCount} tidak dapat diuji)` : ""}${a.assumptions_met ? "." : ". Lihat catatan kehati-hatian."}`
     : "Asumsi tidak dapat diuji otomatis.";
   if ($("resBanner")) $("resBanner").innerHTML =
     `<span class="check">✓</span><span class="result-banner-text">Analisis ${RS.esc(m.code)} selesai. ` +

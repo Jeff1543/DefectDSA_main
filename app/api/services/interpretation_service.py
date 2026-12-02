@@ -56,10 +56,17 @@ _COV_HINT = {
 }
 
 
-def _residual_notes(assumption_result) -> list[str]:
+def _relation_notes(assumption_result) -> list[str]:
+    """Pembacaan scatterplot hubungan antar variabel (aturan), dipakai bila AI tidak memberi."""
+
     for t in (assumption_result or {}).get("tests", []):
-        if t.get("name") == "independensi_pengamatan" and isinstance(t.get("viz"), dict):
-            return list(t["viz"].get("notes") or [])
+        viz = t.get("viz")
+        if t.get("name") == "independensi_pengamatan" and isinstance(viz, dict) and viz.get("type") == "relations":
+            notes = [viz.get("summary", "")]
+            for p in viz.get("pairs", []):
+                line = p["conclusion"] + (" " + p["result_link"] if p.get("result_link") else "")
+                notes.append(line)
+            return [n for n in notes if n]
     return []
 
 
@@ -203,8 +210,8 @@ class InterpretationService:
         out["triage"] = build_triage(facts)
         if not out.get("actions"):
             out["actions"] = build_actions_fallback(mancova_result, assumption_result, facts)
-        if not out.get("residual_notes"):
-            out["residual_notes"] = _residual_notes(assumption_result)
+        if not out.get("relation_notes"):
+            out["relation_notes"] = _relation_notes(assumption_result)
         return out
 
     # ------------------------------------------------------------------
@@ -243,18 +250,15 @@ class InterpretationService:
                 }
                 for t in assumption_result.get("tests", [])
             ],
-            "grafik_residual": [
+            "hubungan_variabel": [
                 {
-                    "variabel": d["dv"], "durbin_watson": round(d["dw"], 3), "korelasi_lag1": round(d["r1"], 3),
-                    "pergeseran_rata_rata_awal_vs_akhir": round(d["drift"], 3),
-                    "terhadap_kovariat": [
-                        {"kovariat": c["cov"], "p_lengkungan": None if c["curv_p"] is None else round(c["curv_p"], 4),
-                         "korelasi_sebaran": round(c["spread_r"], 3)}
-                        for c in d["cov"]
-                    ],
+                    "x": p["x"], "y": p["y"], "jenis": p["kind"], "r": round(p["overall"]["r"], 3),
+                    "p_value": round(p["overall"]["p"], 4), "kekuatan": p["strength"], "arah": p["direction"],
+                    "saling_bergantung": p["dependent"], "kaitan_dengan_hasil": p.get("result_link"),
                 }
-                for t in assumption_result.get("tests", []) if t.get("name") == "independensi_pengamatan" and isinstance(t.get("viz"), dict)
-                for d in t["viz"].get("series", [])
+                for t in assumption_result.get("tests", [])
+                if t.get("name") == "independensi_pengamatan" and isinstance(t.get("viz"), dict)
+                for p in t["viz"].get("pairs", [])
             ],
             "sebaran_defek_data": facts.get("overall"),
             "peta_risiko_bagian_tubuh": facts.get("risk_map"),
@@ -275,14 +279,14 @@ ATURAN:
 7. Bila ada transformasi data, sebutkan bahwa uji dilakukan pada data yang sudah ditransformasi sedangkan rata-rata di atas dalam satuan asli.
 8. Bila "metode" adalah Regresi Linier: kovariat adalah PREDIKTOR (bukan pengendali). Jelaskan R² (berapa persen keragaman variabel dependen yang dijelaskan model), arti koefisien b (perubahan variabel dependen per kenaikan 1 satuan prediktor, prediktor lain tetap), arah hubungan, dan prediktor mana yang signifikan. Jangan menyebut faktor, kelompok, atau post-hoc.
 9. REKOMENDASI AKSI (penting): pengguna adalah orang lapangan, jadi jangan berhenti pada deskripsi. Tulis "actions" berupa 4-8 skenario berpola JIKA-MAKA yang konkret dan dapat dikerjakan, diurutkan dari prioritas tertinggi. Setiap skenario: "priority" (tinggi/sedang/pantau), "when" (kondisi di lapangan atau pada data, memakai kelompok/angka dari DATA), "then" (tindakan jelas: apa, di mana, kapan/seberapa sering), "because" (dasar singkat dari hasil analisis, sebut angkanya). Gunakan "sebaiknya/pertimbangkan", jangan mendiagnosis penyakit; untuk kondisi parah sarankan konsultasi dokter hewan. Jangan menyarankan tindakan yang tidak punya dasar pada DATA. Bila efek tidak signifikan, katakan bahwa faktor itu tidak perlu dijadikan dasar keputusan.
-10. "residual_notes": deskripsikan dengan bahasa awam apa yang ditunjukkan grafik residual (menurut urutan pengamatan, dan terhadap tiap kovariat) memakai angka pada "grafik_residual": acak = baik; pola gelombang/naik-turun (Durbin-Watson jauh dari 2), lengkungan (p_lengkungan kecil), atau corong (korelasi_sebaran besar) = masalah. Satu kalimat-dua kalimat per grafik, sertakan apa yang sebaiknya dilakukan bila bermasalah.
+10. "relation_notes": jelaskan dengan bahasa awam apa yang ditunjukkan scatterplot hubungan antar variabel yang dipilih (lihat "hubungan_variabel"): pasangan mana yang saling bergantung (r, arah, kekuatan) dan mana yang saling bebas, lalu KAITKAN dengan hasil analisis (misalnya kovariat yang berhubungan kuat dan signifikan pada hasil, atau hubungan yang ada tetapi tidak signifikan setelah faktor lain dikendalikan). Satu-dua kalimat per pasangan penting, maksimal 6 butir. Bila ada pasangan kovariat dengan |r| ≥ 0,8, peringatkan multikolinearitas.
 11. Jawab HANYA dengan satu objek JSON valid (tanpa teks lain, tanpa markdown) dengan bentuk:
 {{
   "narrative": "ringkasan 3-5 kalimat: apa yang diuji, hasil utamanya, dan kesimpulannya",
   "findings": [{{"effect": "<nama efek persis seperti pada DATA>", "title": "judul singkat", "explanation": "penjelasan rinci 3-6 kalimat", "significant": true}}],
   "practical": ["saran praktis 1", "saran praktis 2"],
   "actions": [{{"priority": "tinggi", "when": "Jika ...", "then": "Maka ...", "because": "dasar dari analisis"}}],
-  "residual_notes": ["deskripsi grafik residual 1", "deskripsi grafik residual 2"],
+  "relation_notes": ["pembacaan scatterplot 1", "pembacaan scatterplot 2"],
   "assumption_summary": "penjelasan awam tentang uji asumsi dan dampaknya",
   "next_steps": ["langkah lanjutan 1", "langkah lanjutan 2"],
   "caveat": "catatan kehati-hatian atau null"
@@ -354,7 +358,7 @@ DATA:
         caveat = data.get("caveat")
         return {
             "actions": actions,
-            "residual_notes": [s(x, 700) for x in (data.get("residual_notes") or []) if x][:8],
+            "relation_notes": [s(x, 700) for x in (data.get("relation_notes") or []) if x][:8],
             "narrative": s(data.get("narrative"), 2500),
             "findings": findings,
             "practical": [s(x, 600) for x in (data.get("practical") or []) if x][:8],

@@ -65,11 +65,8 @@ document.addEventListener("DOMContentLoaded", () => {
     colTable.innerHTML = profile.columns
       .map((c) => {
         const sc = smartCol(c.name);
-        const known = sc.label ? `<span class="concept-label">${RS.esc(sc.label)}</span>` : "";
-        const role = sc.role && sc.role !== "lain" ? `<span class="role-chip ${RS.esc(sc.role)}">${RS.esc(sc.role_label || sc.role)}</span>` : '<span class="concept-label">—</span>';
         return `<tr>
         <td><strong>${RS.esc(c.name)}</strong></td>
-        <td>${role}${sc.role && sc.role !== "lain" ? known : ""}</td>
         <td><select class="type-select" data-col="${RS.esc(c.name)}" aria-label="Tipe kolom ${RS.esc(c.name)}">
           <option value="numeric"${c.dtype === "numeric" ? " selected" : ""}>Numerik</option>
           <option value="categorical"${c.dtype === "numeric" ? "" : " selected"}>Kategorik</option>

@@ -58,7 +58,7 @@
   const nRows = result.dataset.n_rows;
   const list = (arr) => (arr.length ? arr.map(esc).join(", ") : "–");
   const TYPE = { factor: "Faktor", covariate: "Kovariat", interaction: "Interaksi" };
-  const STATUS = { met: "Terpenuhi", not_met: "Tidak terpenuhi", info: "Dinilai mandiri", not_evaluated: "Tidak dievaluasi" };
+  const STATUS = { met: "Terpenuhi", not_met: "Tidak terpenuhi", info: "Tidak dapat diuji", not_evaluated: "Tidak dievaluasi" };
   const pill = (s) => (s ? '<span class="pill-sig">Signifikan</span>' : '<span class="pill-ns">Tidak signifikan</span>');
 
   document.title = `Laporan ${m.code} — ${result.dataset.filename}`;
@@ -77,13 +77,23 @@
 
   // ---------------- Tabel hasil ----------------
   const mv = m.multivariate;
-  const resRows = tests
-    .filter((t) => t.effect_type !== "intercept")
+  const resTests = tests.filter((t) => t.effect_type !== "intercept");
+  const effectSpan = {};
+  resTests.forEach((t) => { effectSpan[t.effect] = (effectSpan[t.effect] || 0) + 1; });
+  const seenEffect = new Set();
+  const resRows = resTests
     .map((t) => {
       const df = t.den_df != null ? `${RS.fmtNum(t.df, 0)}, ${RS.fmtNum(t.den_df, 0)}` : RS.fmtNum(t.df, 0);
+      // Sel "Efek" untuk efek yang sama digabung (rowspan) agar tidak berulang di tiap statistik.
+      let effectCell = "";
+      if (!seenEffect.has(t.effect)) {
+        seenEffect.add(t.effect);
+        effectCell = `<td class="effect-merged" rowspan="${effectSpan[t.effect]}"><strong>${esc(t.effect_label)}</strong> <span class="type-tag">${TYPE[t.effect_type] || ""}</span></td>`;
+      }
+      const first = effectCell ? " class=\"effect-first\"" : "";
       return mv
-        ? `<tr><td><strong>${esc(t.effect_label)}</strong> <span class="type-tag">${TYPE[t.effect_type] || ""}</span></td><td>${esc(t.statistic)}</td><td>${RS.fmtNum(t.value)}</td><td>${RS.fmtNum(t.f_value, 3)}</td><td>${df}</td><td>${RS.fmtP(t.p_value)}</td><td>${pill(t.significant)}</td></tr>`
-        : `<tr><td><strong>${esc(t.effect_label)}</strong> <span class="type-tag">${TYPE[t.effect_type] || ""}</span></td><td>${RS.fmtNum(t.f_value, 3)}</td><td>${df}</td><td>${RS.fmtP(t.p_value)}</td><td>${RS.fmtNum(t.partial_eta_sq, 3)}</td><td>${pill(t.significant)}</td></tr>`;
+        ? `<tr${first}>${effectCell}<td>${esc(t.statistic)}</td><td>${RS.fmtNum(t.value)}</td><td>${RS.fmtNum(t.f_value, 3)}</td><td>${df}</td><td>${RS.fmtP(t.p_value)}</td><td>${pill(t.significant)}</td></tr>`
+        : `<tr${first}>${effectCell}<td>${RS.fmtNum(t.f_value, 3)}</td><td>${df}</td><td>${RS.fmtP(t.p_value)}</td><td>${RS.fmtNum(t.partial_eta_sq, 3)}</td><td>${pill(t.significant)}</td></tr>`;
     })
     .join("");
   const resHead = mv

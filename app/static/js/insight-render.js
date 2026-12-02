@@ -116,7 +116,7 @@ const Insight = (() => {
       <div class="ins-finds">${cards}</div>
       ${list("Arti praktis untuk Anda", ai.practical)}
       ${ai.assumption_summary ? `<div class="ins-block"><h4>Tentang uji asumsi</h4><p>${esc(ai.assumption_summary)}</p></div>` : ""}
-      ${list("Pembacaan grafik residual (independensi, kelurusan, sebaran)", ai.residual_notes)}
+      ${list("Pembacaan scatterplot hubungan antar variabel", ai.relation_notes)}
       ${caveat ? `<div class="notice notice-warn" style="margin:14px 0;"><strong>Catatan kehati-hatian:</strong> ${esc(caveat)}</div>` : ""}
       ${list("Langkah selanjutnya", ai.next_steps)}
       <details class="ins-gloss"><summary>Arti istilah yang dipakai</summary>

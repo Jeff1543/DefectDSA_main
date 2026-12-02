@@ -486,11 +486,11 @@ class MancovaService:
     _ASSUMPTION_META = {
         "independensi_pengamatan": {
             "label": "Independensi Pengamatan",
-            "meaning": "Setiap pengamatan (misalnya satu ekor sapi) tidak saling memengaruhi; sisa perhitungan (residual) tidak membentuk pola menurut urutan data.",
+            "meaning": "Setiap pengamatan (misalnya satu ekor sapi) tidak saling memengaruhi. Di bawah juga ditampilkan scatterplot semua variabel yang dipilih untuk melihat apakah antar variabel saling bergantung.",
             "test_name": "Durbin-Watson + autokorelasi lag-1 (residual menurut urutan baris)",
             "met": (
                 "Residual tidak menunjukkan keterkaitan antar pengamatan yang berurutan (p = {p}, di atas 0,05). "
-                "Lihat grafik residual di bawah untuk memastikan titik tersebar acak di sekitar garis nol."
+                "Scatterplot di bawah menunjukkan apakah variabel-variabel yang dipilih saling bergantung atau saling bebas."
             ),
             "not_met": (
                 "Residual pengamatan yang berurutan saling berkaitan (p = {p}, di bawah 0,05), "
@@ -1026,6 +1026,118 @@ class MancovaService:
         )
 
     @staticmethod
+    def _strength(r: float) -> str:
+        a = abs(r)
+        return "sangat lemah" if a < 0.1 else "lemah" if a < 0.3 else "sedang" if a < 0.5 else "kuat" if a < 0.7 else "sangat kuat"
+
+    @staticmethod
+    def _viz_relations(df, dependent_vars, independent_vars, covariates):
+        """Scatterplot semua pasangan variabel numerik yang dipilih + kesimpulan saling bergantung atau tidak."""
+
+        keys = df[independent_vars[0]].astype(str) if independent_vars else pd.Series("", index=df.index)
+        levels = sorted(keys.unique(), key=lambda x: (len(x), x)) if independent_vars and keys.nunique() <= 8 else []
+
+        combos = []
+        for cv in covariates:
+            for dv in dependent_vars:
+                combos.append(("dv_cov", cv, dv))
+        for i, a in enumerate(dependent_vars):
+            for b in dependent_vars[i + 1:]:
+                combos.append(("dv_dv", a, b))
+        for i, a in enumerate(covariates):
+            for b in covariates[i + 1:]:
+                combos.append(("cov_cov", a, b))
+
+        fmt = lambda v, d=2: f"{v:.{d}f}".replace(".", ",")
+        pairs = []
+        for kind, xv, yv in combos[:12]:
+            sub = df[[xv, yv]].apply(pd.to_numeric, errors="coerce").dropna()
+            if len(sub) < 5 or sub[xv].nunique() < 2 or sub[yv].nunique() < 2:
+                continue
+            reg = stats.linregress(sub[xv], sub[yv])
+            r, p = float(reg.rvalue), float(reg.pvalue)
+            strength = MancovaService._strength(r)
+            direction = "positif" if r > 0 else "negatif"
+            dependent = p < 0.05
+
+            if dependent:
+                concl = (
+                    f"{xv} dan {yv} saling bergantung: berhubungan {direction} {strength} "
+                    f"(r = {fmt(r)}, p {'< 0,001' if p < 0.001 else '= ' + fmt(p, 3)}). "
+                    + (f"Semakin tinggi {xv}, {yv} cenderung {'ikut naik' if r > 0 else 'turun'}."
+                       )
+                )
+            else:
+                concl = (
+                    f"{xv} dan {yv} tidak menunjukkan hubungan linear yang berarti "
+                    f"(r = {fmt(r)}, p = {fmt(p, 3)}); keduanya dapat dianggap saling bebas."
+                )
+
+            note = ""
+            if kind == "cov_cov" and abs(r) >= 0.8:
+                note = f"Awas multikolinearitas: {xv} dan {yv} hampir kembar (|r| ≥ 0,8). Pertimbangkan memakai salah satunya."
+            elif kind == "dv_dv" and dependent:
+                note = "Variabel hasil saling berkaitan, sehingga analisis multivariat (MANOVA/MANCOVA) lebih tepat daripada analisis terpisah."
+            elif kind == "dv_dv":
+                note = "Variabel hasil tidak saling berkaitan; analisis terpisah per variabel juga layak dipertimbangkan."
+            elif kind == "dv_cov" and dependent:
+                note = f"{xv} layak dipakai sebagai kovariat (pengendali) karena berhubungan dengan {yv}."
+            elif kind == "dv_cov":
+                note = f"{xv} belum terlihat memengaruhi {yv}; efeknya sebagai kovariat kemungkinan kecil."
+
+            sample = sub.sample(min(len(sub), 200), random_state=1)
+            pairs.append({
+                "kind": kind, "x": xv, "y": yv, "n": int(len(sub)),
+                "points": [
+                    [float(a), float(b), levels.index(keys[i]) if levels else 0]
+                    for i, a, b in zip(sample.index, sample[xv], sample[yv])
+                ],
+                "groups": levels, "group_lines": [],
+                "overall": {"slope": float(reg.slope), "intercept": float(reg.intercept), "r": r, "p": p},
+                "strength": strength, "direction": direction, "dependent": bool(dependent),
+                "conclusion": concl, "note": note,
+            })
+
+        if not pairs:
+            return None
+
+        n_dep = sum(p["dependent"] for p in pairs)
+        if n_dep == 0:
+            summary = f"Dari {len(pairs)} pasangan variabel yang dipilih, tidak ada yang saling bergantung secara signifikan: variabel-variabelnya dapat dianggap saling bebas."
+        elif n_dep == len(pairs):
+            summary = f"Semua {len(pairs)} pasangan variabel yang dipilih saling bergantung (berhubungan signifikan)."
+        else:
+            summary = f"{n_dep} dari {len(pairs)} pasangan variabel saling bergantung secara signifikan; sisanya dapat dianggap saling bebas."
+        return {"type": "relations", "pairs": pairs, "summary": summary}
+
+    @staticmethod
+    def link_relations_to_effects(tests, effects):
+        """Hubungkan scatterplot dengan hasil analisis (signifikan atau tidak) agar kesimpulannya nyambung."""
+
+        by_label = {e.get("effect_label"): e for e in effects or []}
+        for t in tests or []:
+            viz = t.get("viz")
+            if not (isinstance(viz, dict) and viz.get("type") == "relations"):
+                continue
+            for pr in viz["pairs"]:
+                if pr["kind"] != "dv_cov":
+                    continue
+                e = by_label.get(pr["x"])
+                if not e or e.get("p_value") is None:
+                    continue
+                sig = bool(e.get("significant"))
+                pv = e["p_value"]
+                ptxt = "< 0,001" if pv < 0.001 else "= " + f"{pv:.3f}".replace(".", ",")
+                agree = sig == pr["dependent"]
+                pr["result_link"] = (
+                    f"Pada hasil analisis, {pr['x']} {'berpengaruh signifikan' if sig else 'tidak berpengaruh signifikan'} (p {ptxt})"
+                    + (" — sejalan dengan scatterplot ini." if agree else
+                       (" — meskipun scatterplot ini menunjukkan hubungan, pengaruhnya hilang saat faktor lain dikendalikan." if pr["dependent"]
+                        else " — pengaruhnya baru muncul setelah faktor lain dikendalikan."))
+                )
+        return tests
+
+    @staticmethod
     def _viz_scatter(df, dependent_vars, independent_vars, covariates, with_group_lines):
         keys = (
             df[independent_vars[0]].astype(str)
@@ -1202,13 +1314,9 @@ class MancovaService:
             name = test["name"]
             try:
                 if name == "independensi_pengamatan":
-                    diag = test.pop("_diag", [])
-                    if diag:
-                        test["viz"] = {
-                            "type": "residual_diag",
-                            "series": diag,
-                            "notes": MancovaService._describe_residuals(diag),
-                        }
+                    test.pop("_diag", None)
+                    test["viz"] = MancovaService._viz_relations(
+                        df, dependent_vars, independent_vars, covariates)
                     continue
                 if name in ("normalitas_multivariat", "normalitas_residual"):
                     test["viz"] = MancovaService._viz_normality(

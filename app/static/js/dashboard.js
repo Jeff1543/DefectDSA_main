@@ -281,7 +281,7 @@
       const mv = r.method && r.method.multivariate;
       const effects = (r.effects || []).filter((e) => e.effect_type !== "intercept");
       const assumptions = (r.assumptions && r.assumptions.tests) || [];
-      const stat = { met: "Terpenuhi", not_met: "Tidak terpenuhi", info: "Dinilai mandiri", not_evaluated: "Tidak dievaluasi" };
+      const stat = { met: "Terpenuhi", not_met: "Tidak terpenuhi", info: "Tidak dapat diuji", not_evaluated: "Tidak dievaluasi" };
 
       const effRows = effects
         .map((e) => `<tr><td><strong>${esc(e.effect_label)}</strong></td><td>${esc(e.statistic)}</td><td>${RS.fmtP(e.p_value)}</td><td>${e.significant ? '<span class="pill-sig">Signifikan</span>' : '<span class="pill-ns">Tidak signifikan</span>'}</td></tr>`)

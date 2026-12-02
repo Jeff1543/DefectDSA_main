@@ -99,22 +99,23 @@ document.addEventListener("DOMContentLoaded", () => {
         )
         .join("")}</div></div>`;
     }
-    if (v.type === "residual_diag") {
-      const plots = v.series
-        .map((d) => {
-          const order = `<div class="ch-box"><h5>Residual ${esc(d.dv)} menurut urutan pengamatan</h5>${Charts.residualPlot(d.order, { xTitle: "Urutan pengamatan / nomor baris (sumbu X)", yTitle: "Residual (sumbu Y)", connect: true, intX: true })}
-            <p class="ch-cap">Titik yang tersebar acak di sekitar garis nol berarti pengamatan saling bebas. Pola gelombang, naik/turun beraturan, atau kelompok titik yang searah menandakan keterkaitan antar pengamatan. Durbin-Watson = <b>${RS.fmtNum(d.dw, 2)}</b> (ideal ≈ 2), korelasi lag-1 = <b>${RS.fmtNum(d.r1, 2)}</b>.</p></div>`;
-          const covs = d.cov
-            .map((c) => `<div class="ch-box"><h5>Residual ${esc(d.dv)} terhadap ${esc(c.cov)}</h5>${Charts.residualPlot(c.points, { xTitle: `${c.cov} (sumbu X)`, yTitle: "Residual (sumbu Y)" })}
-              <p class="ch-cap">Sebaran acak tanpa lengkungan atau corong = kovariat sudah tertangkap model. Lengkungan menandakan hubungan tidak lurus; sebaran yang melebar (corong) menandakan ragam tidak seragam.</p></div>`)
-            .join("");
-          return `<div class="ch-row">${order}${covs}</div>`;
-        })
+    if (v.type === "relations") {
+      const kindLabel = { dv_cov: "Hasil × Kovariat", dv_dv: "Hasil × Hasil", cov_cov: "Kovariat × Kovariat" };
+      const cards = v.pairs
+        .map(
+          (p) => `<div class="ch-box rel-card ${p.dependent ? "dep" : "ind"}">
+            <h5>${esc(p.x)} terhadap ${esc(p.y)} <span class="rel-kind">${kindLabel[p.kind] || ""}</span></h5>
+            ${Charts.scatter(p, { groupLines: false })}
+            <div class="rel-badge ${p.dependent ? "dep" : "ind"}">${p.dependent ? "Saling bergantung" : "Saling bebas"} · r = ${RS.fmtNum(p.overall.r, 2)} · p ${p.overall.p < 0.001 ? "< 0,001" : "= " + RS.fmtNum(p.overall.p, 3)} · ${esc(p.strength)}</div>
+            <p class="ch-cap"><b>Kesimpulan:</b> ${esc(p.conclusion)}</p>
+            ${p.note ? `<p class="ch-cap">${esc(p.note)}</p>` : ""}
+            ${p.result_link ? `<p class="ch-cap rel-link">↳ ${esc(p.result_link)}</p>` : ""}
+          </div>`
+        )
         .join("");
-      const notes = (v.notes || []).length
-        ? `<div class="as-notes"><h5>Pembacaan grafik residual</h5><ul>${v.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul></div>`
-        : "";
-      return `<div class="as-viz">${plots}${notes}</div>`;
+      return `<div class="as-viz"><div class="as-notes"><h5>Hubungan antar variabel yang dipilih</h5><p>${esc(v.summary)}</p>
+        <p class="ch-cap">Titik = satu pengamatan; garis putus-putus = garis hubungan (regresi). Garis yang naik/turun jelas dan titik rapat berarti kedua variabel saling bergantung; garis datar dan titik tersebar berarti saling bebas.</p></div>
+        <div class="ch-row">${cards}</div></div>`;
     }
     if (v.type === "group_box") {
       return `<div class="as-viz"><div class="ch-box"><h5>Sebaran ${esc(v.variable)} tiap kelompok</h5>${Charts.boxGroups(v.groups, { xLabel: "Kelompok (sumbu X)", yLabel: v.variable + " (sumbu Y)" })}
@@ -158,7 +159,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function card(t) {
     const kind = t.status === "met" ? "ok" : t.status === "not_met" ? "fail" : t.status === "info" ? "info" : "na";
-    const badge = { ok: "TERPENUHI", fail: "TIDAK TERPENUHI", info: "PERLU DINILAI MANDIRI", na: "TIDAK DAPAT DIEVALUASI" }[kind];
+    const badge = { ok: "TERPENUHI", fail: "TIDAK TERPENUHI", info: "TIDAK DAPAT DIUJI", na: "TIDAK DAPAT DIEVALUASI" }[kind];
     const hyp = t.h0
       ? `<div class="as-hyp"><div><b>H0</b> (hipotesis nol): ${esc(t.h0)}</div><div><b>H1</b> (hipotesis alternatif): ${esc(t.h1)}</div></div>`
       : "";
@@ -264,17 +265,17 @@ document.addEventListener("DOMContentLoaded", () => {
       <div class="as-sum ${bad.length ? "warn" : ""}">
         <h4>${headline}</h4>
         <div class="big">${met.length} / ${met.length + bad.length}</div>
-        <p>asumsi terpenuhi (dari yang dapat diuji otomatis${manual.length + na.length ? `; ${manual.length + na.length} lainnya dinilai mandiri / tidak dapat diuji` : ""})</p>
+        <p>asumsi terpenuhi (dari yang dapat diuji${manual.length + na.length ? `; ${manual.length + na.length} lainnya tidak dapat diuji` : ""})</p>
         <div class="as-bar" aria-hidden="true">${seg(met.length, "b-met")}${seg(bad.length, "b-bad")}${seg(manual.length + na.length, "b-man")}</div>
         <ul class="as-counts">
           <li><span>Terpenuhi</span><b>${met.length}</b></li>
           <li><span>Tidak terpenuhi</span><b>${bad.length}</b></li>
-          <li><span>Dinilai mandiri / tidak dapat diuji</span><b>${manual.length + na.length}</b></li>
+          <li><span>Tidak dapat diuji</span><b>${manual.length + na.length}</b></li>
           <li><span>Total asumsi</span><b>${total}</b></li>
         </ul>
         ${met.length ? `<div class="as-sub">YANG SUDAH TERPENUHI</div>${list(met)}` : ""}
         ${bad.length ? `<div class="as-sub">YANG PERLU DIPERHATIKAN</div><div class="as-check bad">${list(bad)}</div>` : ""}
-        ${manual.length + na.length ? `<div class="as-sub">TIDAK DIUJI OTOMATIS</div>${list(manual.concat(na))}` : ""}
+        ${manual.length + na.length ? `<div class="as-sub">TIDAK DAPAT DIUJI</div>${list(manual.concat(na))}` : ""}
       </div>
       <div class="as-sum"><h4>Rekomendasi Sistem</h4><p>${reco}</p></div>`;
 

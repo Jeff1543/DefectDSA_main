@@ -329,3 +329,11 @@
 .as-notes { margin-top: 10px; padding: 12px 14px; border-radius: var(--radius-md); background: #f7f7f9; border: 1px solid var(--gray-200); }
 .as-notes h5 { margin: 0 0 6px; font-size: 0.9rem; color: var(--slate-900); }
 .as-notes ul { margin: 0; padding-left: 18px; font-size: 0.86rem; color: var(--slate-700); line-height: 1.55; }
+
+.rel-kind { margin-left: 6px; font-size: 0.68rem; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: #f3f4f6; color: #4b5563; }
+.rel-badge { display: inline-block; margin: 6px 0 2px; padding: 4px 11px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; }
+.rel-badge.dep { background: #fde8e6; color: #b42318; } .rel-badge.ind { background: #d1fae5; color: #047857; }
+.rel-link { color: var(--slate-600); font-style: italic; }
+
+td.effect-merged { vertical-align: middle; border-right: 1px solid var(--gray-200); background: var(--white); }
+tr.effect-first > td { border-top: 2px solid var(--gray-200); }

@@ -193,6 +193,7 @@ def analyze(
         raise MancovaError(str(exc)) from exc
 
     assumption_result = core["assumptions"]
+    MancovaService.link_relations_to_effects(assumption_result.get("tests"), core["effects"])
 
     analysis_result = {
         **core["analysis"],
