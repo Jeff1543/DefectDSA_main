@@ -105,6 +105,14 @@ document.addEventListener("DOMContentLoaded", () => {
     type.className = "chip-type";
     type.textContent = c.dtype === "numeric" ? (c.can_be_factor ? "angka · bisa faktor" : "angka") : "kategori";
     chip.append(dots, label, type);
+    const sc = ((st.smart && st.smart.columns) || []).find((x) => x.name === c.name);
+    if (sc && sc.role && sc.role !== "lain") {
+      const hint = document.createElement("span");
+      hint.className = "chip-suggest " + sc.role;
+      hint.textContent = sc.role === "id" ? "identitas" : "disarankan: " + ({ faktor: "faktor", kovariat: "kovariat", dependen: "dependen" }[sc.role] || sc.role);
+      hint.title = sc.label || "";
+      chip.append(hint);
+    }
 
     chip.addEventListener("dragstart", (e) => {
       // Firefox mensyaratkan data di-set agar drag dimulai

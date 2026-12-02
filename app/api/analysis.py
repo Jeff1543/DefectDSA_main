@@ -4,12 +4,15 @@ from app.api.deps import get_current_user_optional
 from app.api.schemas.analysis import (
     AnalyzeRequest,
     CleanRequest,
+    AddGroupColumnRequest,
     ConvertTypeRequest,
     DescriptiveRequest,
 )
 from app.api.services.file_service import (
     get_dataset,
     convert_column_type,
+    describe_dataset,
+    add_group_column,
     get_filename,
     get_pending_upload,
     is_cleaned,
@@ -102,7 +105,7 @@ def clean(request: CleanRequest):
 @router.post("/convert-type")
 def convert_type(request: ConvertTypeRequest):
 
-    profile = convert_column_type(
+    convert_column_type(
         dataset_id=request.dataset_id,
         column=request.column,
         to=request.to,
@@ -110,7 +113,22 @@ def convert_type(request: ConvertTypeRequest):
 
     return {
         "success": True,
-        "profile": profile,
+        **describe_dataset(request.dataset_id),
+    }
+
+
+@router.post("/add-group-column")
+def add_group(request: AddGroupColumnRequest):
+    """Menambah kolom kelompok dari kolom angka (melengkapi data yang kurang)."""
+
+    return {
+        "success": True,
+        **add_group_column(
+            dataset_id=request.dataset_id,
+            source=request.source,
+            name=request.name,
+            n_groups=request.n_groups,
+        ),
     }
 
 
@@ -197,6 +215,7 @@ def analyze(
     insight = InsightService.build(
         df, request.dependent_vars, request.independent_vars,
         request.covariates, core["effects"], core["analysis"]["tests"],
+        risk_map=dashboard_result.get("defect_risk_map"),
     )
 
     ai_insight = InterpretationService.generate(

@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css?v=8">
-<link rel="stylesheet" href="css/research.css?v=8">
+<link rel="stylesheet" href="css/research.css?v=9">
 <link rel="stylesheet" href="css/motion.css?v=2">
 <link rel="stylesheet" href="css/analysis.css?v=8">
 </head>
@@ -56,17 +56,39 @@
       <div class="validation-stat"><div class="stat-label">DATA KOSONG</div><div class="stat-value" id="statMissing">-</div></div>
     </div>
 
+    <div class="smart-panel" id="smartChanges" hidden>
+      <h4>✨ Yang disesuaikan sistem secara otomatis</h4>
+      <p>Data Anda dibaca apa adanya, lalu dirapikan supaya siap dihitung. Tidak ada nilai yang Anda isi yang diubah artinya.</p>
+      <ul class="sp-changes" id="smartChangesList"></ul>
+    </div>
+
     <details class="col-table-wrap" id="colDetails">
-      <summary>Lihat rincian kolom &amp; ubah tipe data</summary>
+      <summary>Lihat kolom yang dikenali &amp; ubah tipe data</summary>
       <p class="type-hint">Tipe kolom terdeteksi otomatis. Ubah bila tidak sesuai, misalnya kode kelompok yang ditulis angka (1, 2, 3) dijadikan <strong>Kategorik</strong>, atau angka yang tersimpan sebagai teks dijadikan <strong>Numerik</strong>.</p>
       <div class="type-msg" id="typeMsg" hidden role="status"></div>
       <div class="table-scroll">
         <table class="data-table">
-          <thead><tr><th>Kolom</th><th>Tipe</th><th>Nilai unik</th><th>Data kosong</th></tr></thead>
+          <thead><tr><th>Kolom</th><th>Dikenali sebagai</th><th>Tipe</th><th>Nilai unik</th><th>Data kosong</th></tr></thead>
           <tbody id="colTable"></tbody>
         </table>
       </div>
     </details>
+
+    <div class="smart-panel" id="readyPanel" hidden>
+      <h4>Kelengkapan data untuk tiap metode</h4>
+      <p id="readySub">Sistem memeriksa apakah kolom yang ada sudah cukup untuk setiap metode analisis.</p>
+      <div class="ready-list" id="readyList"></div>
+      <div class="addcol" id="addCol" hidden>
+        <strong>Belum ada kolom kelompok?</strong> Buat dari kolom angka — misalnya membagi kolom Suhu menjadi Rendah / Sedang / Tinggi.
+        <div class="addcol-row">
+          <label>Dari kolom <select id="acSource"></select></label>
+          <label>Nama kolom baru <input type="text" id="acName" placeholder="Kelompok Suhu" maxlength="40"></label>
+          <label>Jumlah kelompok <select id="acN"><option>2</option><option selected>3</option><option>4</option></select></label>
+          <button type="button" class="btn btn-secondary btn-sm" id="acBtn">Buat kolom kelompok</button>
+        </div>
+        <div class="addcol-msg" id="acMsg" role="status" hidden></div>
+      </div>
+    </div>
 
     <div class="clean-panel" id="cleanPanel" hidden>
       <h4>Tangani data kosong</h4>
@@ -150,6 +172,6 @@
 <script src="js/research-state.js"></script>
 <script src="js/script.js?v=8"></script>
 <script src="js/motion.js?v=2"></script>
-<script src="js/validation.js"></script>
+<script src="js/validation.js?v=9"></script>
 </body>
 </html>

@@ -59,22 +59,98 @@ document.addEventListener("DOMContentLoaded", () => {
   const colTable = document.getElementById("colTable");
   const typeMsg = document.getElementById("typeMsg");
 
+  const smartCol = (name) => ((st.smart && st.smart.columns) || []).find((c) => c.name === name) || {};
+
   function renderColumns() {
     colTable.innerHTML = profile.columns
-      .map(
-        (c) => `<tr>
+      .map((c) => {
+        const sc = smartCol(c.name);
+        const known = sc.label ? `<span class="concept-label">${RS.esc(sc.label)}</span>` : "";
+        const role = sc.role && sc.role !== "lain" ? `<span class="role-chip ${RS.esc(sc.role)}">${RS.esc(sc.role_label || sc.role)}</span>` : '<span class="concept-label">—</span>';
+        return `<tr>
         <td><strong>${RS.esc(c.name)}</strong></td>
+        <td>${role}${sc.role && sc.role !== "lain" ? known : ""}</td>
         <td><select class="type-select" data-col="${RS.esc(c.name)}" aria-label="Tipe kolom ${RS.esc(c.name)}">
           <option value="numeric"${c.dtype === "numeric" ? " selected" : ""}>Numerik</option>
           <option value="categorical"${c.dtype === "numeric" ? "" : " selected"}>Kategorik</option>
         </select></td>
         <td>${c.unique_count}</td>
         <td>${c.missing_count ? `${c.missing_count} (${c.missing_percentage}%)` : "0"}</td>
-      </tr>`
-      )
+      </tr>`;
+      })
       .join("");
   }
+
+  // ---- Hasil baca otomatis + kelengkapan data ----
+  function renderChanges() {
+    const ch = (st.smart && st.smart.changes) || [];
+    document.getElementById("smartChanges").hidden = !ch.length;
+    document.getElementById("smartChangesList").innerHTML = ch.map((c) => `<li>${RS.esc(c.text)}</li>`).join("");
+  }
+
+  function renderReadiness() {
+    const panel = document.getElementById("readyPanel");
+    const rd = st.smart && st.smart.readiness;
+    if (!rd) { panel.hidden = true; return; }
+    panel.hidden = false;
+    const okN = rd.methods.filter((m) => m.ok).length;
+    document.getElementById("readySub").innerHTML = okN === rd.methods.length
+      ? "Data Anda sudah cukup untuk <strong>semua</strong> metode analisis."
+      : okN === 0
+        ? "<strong>Data belum cukup untuk metode apa pun.</strong> Lengkapi dulu bagian yang ditandai di bawah, lalu lanjutkan."
+        : `Data cukup untuk <strong>${okN} dari ${rd.methods.length}</strong> metode. Metode yang belum terpenuhi bisa dilengkapi lewat petunjuk di bawah.`;
+    document.getElementById("readyList").innerHTML = rd.methods
+      .map((m) => `<div class="ready-item ${m.ok ? "ok" : "no"}">
+        <div class="ready-head"><span><b>${RS.esc(m.method)}</b> · ${RS.esc(m.requirement)}</span><span class="ready-status">${m.ok ? "✓ Siap" : "⚠ Perlu dilengkapi"}</span></div>
+        ${m.ok ? "" : `<ul>${m.missing.map((x) => `<li>${RS.esc(x)}</li>`).join("")}</ul>`}
+      </div>`)
+      .join("");
+
+    // Data belum cukup untuk metode apa pun: minta dilengkapi dulu.
+    const next = document.getElementById("nextBtn");
+    if (next) {
+      next.disabled = !rd.any_ok;
+      next.title = rd.any_ok ? "" : "Lengkapi data yang kurang dulu (lihat panel Kelengkapan data).";
+    }
+
+    // Alat "buat kolom kelompok" muncul bila belum ada kolom kelompok tetapi ada kolom angka.
+    const needGroup = rd.n_factor < 1 && rd.numeric_candidates.length >= 1;
+    document.getElementById("addCol").hidden = !needGroup;
+    if (needGroup) {
+      const src = document.getElementById("acSource");
+      src.innerHTML = rd.numeric_candidates.map((n) => `<option>${RS.esc(n)}</option>`).join("");
+    }
+  }
+
+  function applyServerState(res) {
+    Object.assign(profile, res.profile);
+    st.profile = Object.assign({}, st.profile, res.profile);
+    st.smart = res.smart;
+    RS.save({ profile: st.profile, smart: res.smart, cleaned: false, selection: null, result: null, resultKey: null });
+    renderColumns();
+    renderChanges();
+    renderReadiness();
+    document.getElementById("statCols").textContent = res.profile.n_columns;
+  }
+
+  document.getElementById("acBtn").addEventListener("click", async () => {
+    const msg = document.getElementById("acMsg");
+    const source = document.getElementById("acSource").value;
+    const name = document.getElementById("acName").value.trim() || `Kelompok ${source}`;
+    const n_groups = Number(document.getElementById("acN").value);
+    msg.hidden = true;
+    try {
+      const res = await Api.post("/api/add-group-column", { dataset_id: st.datasetId, source, name, n_groups });
+      applyServerState(res);
+      msg.className = "addcol-msg ok"; msg.textContent = `Kolom “${name}” ditambahkan.`; msg.hidden = false;
+    } catch (err) {
+      msg.className = "addcol-msg err"; msg.textContent = err.message; msg.hidden = false;
+    }
+  });
+
   renderColumns();
+  renderChanges();
+  renderReadiness();
   document.getElementById("colDetails").open = true;
 
   function setTypeMsg(html, kind) {
@@ -93,10 +169,8 @@ document.addEventListener("DOMContentLoaded", () => {
     setTypeMsg("");
     try {
       const res = await Api.post("/api/convert-type", { dataset_id: st.datasetId, column: name, to });
-      profile.columns = res.profile.columns;
       // Tipe berubah: pilihan variabel & hasil lama tidak berlaku lagi.
-      RS.save({ profile: Object.assign({}, st.profile, res.profile), cleaned: false, selection: null, result: null, resultKey: null });
-      renderColumns();
+      applyServerState(res);
       setTypeMsg(`Kolom <strong>${RS.esc(name)}</strong> sekarang bertipe <strong>${to === "numeric" ? "Numerik" : "Kategorik"}</strong>.`, "ok");
     } catch (err) {
       sel.value = prev ? prev.dtype : sel.value; // kembalikan pilihan

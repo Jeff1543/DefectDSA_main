@@ -304,3 +304,28 @@
 @media (max-width: 480px) {
   .as-badge { white-space: normal; text-align: center; }
 }
+
+/* ---- Rekomendasi aksi lapangan ---- */
+.ins-sub { font-size: 1.05rem; margin: 22px 0 10px; }
+.ins-actions { margin: 20px 0; padding: 18px 20px; border: 1px solid var(--gray-200); border-radius: var(--radius-md); background: var(--surface-card); }
+.ins-actions h3 { margin: 0 0 4px; font-size: 1.1rem; }
+.act-sub { margin: 0 0 14px; font-size: 0.86rem; color: var(--slate-500); line-height: 1.55; }
+.act-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+.act-card { border: 1px solid var(--gray-200); border-left-width: 5px; border-radius: var(--radius-md); padding: 12px 14px; background: var(--white); }
+.act-card.pr-tinggi { border-left-color: #c0392b; } .act-card.pr-sedang { border-left-color: #d97706; } .act-card.pr-pantau { border-left-color: #6b7280; }
+.act-pr { display: inline-block; font-size: 0.7rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; padding: 2px 9px; border-radius: 999px; background: #f3f4f6; color: #4b5563; }
+.pr-tinggi .act-pr { background: #fde8e6; color: #b42318; } .pr-sedang .act-pr { background: #fef3c7; color: #b45309; }
+.act-card p { margin: 8px 0 0; font-size: 0.9rem; line-height: 1.55; color: var(--slate-700); }
+.act-card .act-if b { color: #1d4ed8; } .act-card .act-then b { color: #047857; }
+.act-card .act-why { font-size: 0.8rem; color: var(--slate-500); }
+.act-tri { margin-top: 16px; }
+.act-tri h5 { margin: 0 0 8px; font-size: 0.92rem; }
+.act-tri-rows { display: grid; gap: 6px; }
+.act-row { display: flex; gap: 12px; align-items: flex-start; padding: 10px 12px; border-radius: var(--radius-md); border: 1px solid var(--gray-200); background: var(--white); }
+.act-row .act-lv { flex: 0 0 62px; text-align: center; font-size: 0.74rem; font-weight: 700; padding: 3px 0; border-radius: 999px; }
+.act-row.lv-tinggi .act-lv { background: #fde8e6; color: #b42318; } .act-row.lv-sedang .act-lv { background: #fef3c7; color: #b45309; } .act-row.lv-rendah .act-lv { background: #d1fae5; color: #047857; }
+.act-row b { font-size: 0.88rem; } .act-row p { margin: 3px 0 0; font-size: 0.85rem; color: var(--slate-700); line-height: 1.5; }
+
+.as-notes { margin-top: 10px; padding: 12px 14px; border-radius: var(--radius-md); background: #f7f7f9; border: 1px solid var(--gray-200); }
+.as-notes h5 { margin: 0 0 6px; font-size: 0.9rem; color: var(--slate-900); }
+.as-notes ul { margin: 0; padding-left: 18px; font-size: 0.86rem; color: var(--slate-700); line-height: 1.55; }

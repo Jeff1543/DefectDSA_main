@@ -129,6 +129,40 @@ const Charts = (() => {
       <div class="ch-legend">${legendItem('<i style="background:#2e2e37;opacity:.85"></i>', `Batang = jumlah data per rentang (n = ${s.n})`)}${legendItem('<svg width="22" height="8"><line x1="0" x2="22" y1="4" y2="4" stroke="#8a3329" stroke-width="2"/></svg>', "Kurva normal ideal")}${legendItem('<svg width="22" height="8"><line x1="0" x2="22" y1="4" y2="4" stroke="#4a5d7a" stroke-width="1.5" stroke-dasharray="4 3"/></svg>', `Rata-rata = ${f(s.mean, 2)}, SD = ${f(s.std, 2)}`)}</div>`;
   }
 
+  // Plot residual: titik-titik di sekitar garis nol + garis tren rata-rata per interval.
+  function residualPlot(pts, { xTitle, yTitle, connect = false, intX = false } = {}) {
+    const W = 460, H = 270, pl = 58, pr = 14, pt = 12, pb = 50;
+    if (!pts || !pts.length) return "";
+    const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+    let xlo = Math.min(...xs), xhi = Math.max(...xs);
+    if (xlo === xhi) { xlo -= 1; xhi += 1; }
+    const xpad = intX ? 0 : (xhi - xlo) * 0.04;
+    xlo -= xpad; xhi += xpad;
+    const m = Math.max(...ys.map(Math.abs), 1e-9) * 1.12;
+    const x = (v) => pl + ((v - xlo) / (xhi - xlo)) * (W - pl - pr);
+    const y = (v) => pt + (H - pt - pb) * (1 - (v + m) / (2 * m));
+    const dots = pts.map((p) => `<circle cx="${x(p[0]).toFixed(1)}" cy="${y(p[1]).toFixed(1)}" r="3" fill="#2e2e37" fill-opacity=".7"/>`).join("");
+    const link = connect ? `<polyline points="${pts.map((p) => `${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join(" ")}" fill="none" stroke="#2e2e37" stroke-opacity=".25" stroke-width="1"/>` : "";
+
+    // garis tren: rata-rata residual pada ~6 interval berurutan
+    const sorted = pts.slice().sort((a, b) => a[0] - b[0]);
+    const k = Math.min(6, Math.max(2, Math.floor(sorted.length / 4)));
+    const trend = [];
+    for (let i = 0; i < k; i++) {
+      const part = sorted.slice(Math.floor((i * sorted.length) / k), Math.floor(((i + 1) * sorted.length) / k));
+      if (part.length) trend.push([part.reduce((a, b) => a + b[0], 0) / part.length, part.reduce((a, b) => a + b[1], 0) / part.length]);
+    }
+    const trendLine = trend.length > 1 ? `<polyline points="${trend.map((p) => `${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join(" ")}" fill="none" stroke="#8a3329" stroke-width="2.2"/>` : "";
+
+    return `<svg viewBox="0 0 ${W} ${H}" class="ch" role="img" aria-label="Plot residual: ${esc(xTitle)}">
+      ${yAxis(-m, m, y, pl, W, pr)}
+      <line x1="${pl}" x2="${W - pr}" y1="${y(0)}" y2="${y(0)}" stroke="#4a5d7a" stroke-width="1.5" stroke-dasharray="5 4"/>
+      <line class="ch-axis" x1="${pl}" x2="${W - pr}" y1="${H - pb}" y2="${H - pb}"/>${xScale(xlo, xhi, x, H, pb)}
+      ${link}${dots}${trendLine}
+      ${axisTitles(W, H, pl, pr, pt, pb, xTitle, yTitle)}</svg>
+      <div class="ch-legend">${legendItem('<svg width="12" height="12"><circle cx="6" cy="6" r="3" fill="#2e2e37" fill-opacity=".7"/></svg>', "Titik = residual satu pengamatan")}${legendItem('<svg width="22" height="8"><line x1="0" x2="22" y1="4" y2="4" stroke="#4a5d7a" stroke-width="1.5" stroke-dasharray="5 4"/></svg>', "Garis nol (prediksi tepat)")}${legendItem('<svg width="22" height="8"><line x1="0" x2="22" y1="4" y2="4" stroke="#8a3329" stroke-width="2.2"/></svg>', "Garis merah = rata-rata residual per bagian")}</div>`;
+  }
+
   // ---------------- Q-Q plot ----------------
   function qq(s) {
     const W = 330, H = 250, pl = 54, pr = 12, pt = 12, pb = 50;
@@ -233,5 +267,5 @@ const Charts = (() => {
       : `<div class="risk-rank">${list}${note}</div>`;
   }
 
-  return { boxGroups, scatter, histNormal, qq, groupSd, cowMap, riskPanel, axisTitles, xScale };
+  return { boxGroups, scatter, histNormal, qq, groupSd, cowMap, riskPanel, axisTitles, xScale, residualPlot };
 })();

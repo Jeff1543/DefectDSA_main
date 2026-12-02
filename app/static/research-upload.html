@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css?v=8">
-<link rel="stylesheet" href="css/research.css?v=8">
+<link rel="stylesheet" href="css/research.css?v=9">
 <link rel="stylesheet" href="css/motion.css?v=2">
 <link rel="stylesheet" href="css/analysis.css?v=8">
 </head>
@@ -72,49 +72,56 @@
         <button type="button" class="btn btn-primary" id="runBtn" disabled>Unggah &amp; Lanjutkan</button>
       </div>
     </div>
+      <div class="smart-note">
+        <div class="smart-ico">✨</div>
+        <div>
+          <strong>Tidak harus pakai templat.</strong>
+          <span>Unggah data Anda apa adanya — nama kolom bebas, satuan seperti “27,5 °C” atau “65 %” pun boleh. Sistem membaca kolomnya, mengubahnya jadi angka/kelompok yang siap dihitung, dan memberi tahu bila ada data yang masih kurang.</span>
+        </div>
+      </div>
+
       <div class="template-box">
         <div class="template-head">
-          <strong>Belum punya file? Mulai dari templat</strong>
-          <span>Templat kosong dengan nama kolom bebas, tinggal isi dengan data Anda.</span>
+          <strong>Atau mulai dari templat — kolomnya sudah ditetapkan</strong>
+          <span>Anda tidak perlu menulis nama kolom. Cukup isi datanya, satu baris untuk satu ekor sapi.</span>
         </div>
         <div class="template-grid">
           <a class="template-tile" href="templat-data.xlsx" download>
             <span class="template-ico xlsx">XLSX</span>
-            <span class="template-text"><strong>Templat Excel</strong><small>Kosong &amp; siap diisi. Nama kolom bebas, ada sheet petunjuk.</small></span>
+            <span class="template-text"><strong>Templat Excel</strong><small>10 kolom siap isi, ada pilihan dropdown &amp; sheet petunjuk.</small></span>
             <span class="template-dl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg></span>
           </a>
           <a class="template-tile" href="contoh-data.xlsx" download>
             <span class="template-ico xlsx">XLSX</span>
-            <span class="template-text"><strong>Contoh Data Terisi</strong><small>24 ekor sapi untuk mencoba seluruh alur analisis.</small></span>
+            <span class="template-text"><strong>Contoh Data Terisi</strong><small>24 ekor sapi dengan kolom yang sama, untuk mencoba seluruh alur.</small></span>
             <span class="template-dl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg></span>
           </a>
           <a class="template-tile" href="templat-data.csv" download>
             <span class="template-ico csv">CSV</span>
-            <span class="template-text"><strong>Templat CSV</strong><small>Kosong, format teks sederhana, bisa dibuka di aplikasi apa pun.</small></span>
+            <span class="template-text"><strong>Templat CSV</strong><small>Hanya baris judul kolom, bisa dibuka di aplikasi apa pun.</small></span>
             <span class="template-dl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg></span>
           </a>
         </div>
-        <details class="template-format">
-          <summary>Seperti apa format data yang benar?</summary>
-          <div class="template-format-body">
-            <div class="table-scroll">
-              <table class="template-preview">
-                <thead><tr>
-                  <th>Variabel_1</th><th>Variabel_2</th><th>Variabel_3</th><th>Variabel_4</th>
-                </tr></thead>
-                <tbody>
-                  <tr><td>…</td><td>…</td><td>…</td><td>…</td></tr>
-                  <tr><td>…</td><td>…</td><td>…</td><td>…</td></tr>
-                </tbody>
-              </table>
-            </div>
-            <ul class="template-rules">
-              <li>Satu baris = satu pengamatan, satu kolom = satu variabel. Nama kolom bebas; peran variabel dipilih di langkah berikutnya.</li>
-              <li>Judul atau keterangan di atas tabel tidak masalah, sistem mencari baris nama kolom otomatis.</li>
-              <li>Kosongkan sel bila data tidak ada (jangan isi 0). Koma desimal ala Excel Indonesia ikut terbaca.</li>
-            </ul>
-          </div>
-        </details>
+
+        <h4 class="tpl-cols-title">Kolom pada templat</h4>
+        <div class="table-scroll">
+          <table class="tpl-cols">
+            <thead><tr><th>Kolom</th><th>Jenis</th><th>Isi dengan</th><th>Contoh</th></tr></thead>
+            <tbody>
+              <tr><td><b>ID Sapi</b></td><td><span class="tpl-tag t-id">Identitas</span></td><td>Kode atau nomor ekor sapi (hanya penanda)</td><td>S-001</td></tr>
+              <tr><td><b>Ketinggian</b></td><td><span class="tpl-tag t-grp">Kelompok</span></td><td>Pilih: Rendah / Sedang / Tinggi</td><td>Rendah</td></tr>
+              <tr><td><b>Waktu</b></td><td><span class="tpl-tag t-grp">Kelompok</span></td><td>Pilih: Pagi / Siang / Sore</td><td>Pagi</td></tr>
+              <tr><td><b>Suhu (°C)</b></td><td><span class="tpl-tag t-cov">Kovariat</span></td><td>Suhu udara, angka saja</td><td>27,5</td></tr>
+              <tr><td><b>Kelembapan (%)</b></td><td><span class="tpl-tag t-cov">Kovariat</span></td><td>Kelembapan udara, angka 0–100</td><td>68</td></tr>
+              <tr><td><b>Pipi · Pundak · Badan · Pinggul · Perut (cm²)</b></td><td><span class="tpl-tag t-dep">Hasil defek</span></td><td>Luas defek kulit tiap bagian, angka ≥ 0 (kosongkan bila tidak diukur)</td><td>12,4</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <ul class="template-rules">
+          <li><b>Minimal</b> isi 1 kolom kelompok (Ketinggian atau Waktu) dan 1 kolom hasil defek. Kolom lain boleh dikosongkan seluruhnya.</li>
+          <li>Kelompok = pembanding (ANOVA, MANOVA…), Kovariat = faktor pengendali (ANCOVA, MANCOVA) atau prediktor (Regresi), Hasil defek = yang ingin dijelaskan.</li>
+          <li>Kosongkan sel bila data tidak ada (jangan isi 0). Jangan ubah nama kolom di baris 1.</li>
+        </ul>
       </div>
 
   </div>
@@ -183,6 +190,6 @@
 <script src="js/script.js?v=8"></script>
 <script src="js/motion.js?v=2"></script>
 <script src="js/sheet-picker.js"></script>
-<script src="js/upload.js"></script>
+<script src="js/upload.js?v=9"></script>
 </body>
 </html>

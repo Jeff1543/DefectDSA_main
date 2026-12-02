@@ -31,6 +31,137 @@ def _eta_word(e):
     return "kecil" if e < 0.06 else "sedang" if e < 0.14 else "besar"
 
 
+def _concept(name: str) -> str | None:
+    import re
+
+    t = str(name).lower()
+    if re.search(r"ketinggian|altitude|elevasi|mdpl", t):
+        return "ketinggian"
+    if re.search(r"waktu|jam|sesi|shift|periode|pagi|musim", t):
+        return "waktu"
+    if re.search(r"suhu|temperatur|temp\b", t):
+        return "suhu"
+    if re.search(r"kelembap|kelembab|humid|\brh\b", t):
+        return "kelembapan"
+    return None
+
+
+_FACTOR_HINT = {
+    "ketinggian": " Periksa naungan, ventilasi, kebersihan alas kandang, dan pengendalian lalat/kutu di lokasi tersebut.",
+    "waktu": " Jadwalkan pemeriksaan dan penanganan pada waktu itu, dan hindari membiarkan ternak di tempat terbuka pada jam tersebut.",
+}
+_COV_HINT = {
+    "suhu": "beri naungan, pastikan air minum selalu cukup, perbaiki ventilasi, dan periksa kulit ternak lebih sering pada hari/jam bersuhu tinggi",
+    "kelembapan": "jaga alas kandang tetap kering, perbaiki drainase dan sirkulasi udara, dan periksa kulit ternak lebih sering saat kelembapan tinggi",
+}
+
+
+def _residual_notes(assumption_result) -> list[str]:
+    for t in (assumption_result or {}).get("tests", []):
+        if t.get("name") == "independensi_pengamatan" and isinstance(t.get("viz"), dict):
+            return list(t["viz"].get("notes") or [])
+    return []
+
+
+def build_triage(facts: dict | None) -> list[dict]:
+    """Tabel triase berdasarkan sebaran luas defek pada data (kuartil), dihitung dari data, bukan dari AI."""
+
+    out = []
+    for dv, o in ((facts or {}).get("overall") or {}).items():
+        q3, med = o.get("q3"), o.get("median")
+        if q3 is None or med is None or q3 == med:
+            continue
+        out.append({
+            "variable": dv,
+            "levels": [
+                {"level": "tinggi", "condition": f"{dv} ≥ {_n(q3)} (25% teratas pada data Anda)",
+                 "action": "Periksa langsung dalam 1–2 hari, foto dan catat ukuran defek, pisahkan/amati ternaknya, dan konsultasikan ke dokter hewan bila defek meluas atau bernanah."},
+                {"level": "sedang", "condition": f"{dv} antara {_n(med)} dan {_n(q3)}",
+                 "action": "Pantau tiap minggu: ukur ulang defek dan bandingkan. Naikkan ke prioritas tinggi bila ukurannya bertambah pada dua pemeriksaan berturut-turut."},
+                {"level": "rendah", "condition": f"{dv} < {_n(med)} (di bawah nilai tengah)",
+                 "action": "Cukup pemeriksaan rutin; pertahankan kebersihan kandang dan pengelolaan yang sekarang."},
+            ],
+        })
+    return out[:3]
+
+
+def build_actions_fallback(mancova_result, assumption_result, facts) -> list[dict]:
+    facts = facts or {}
+    actions = []
+    effects = [e for e in mancova_result.get("effects", []) if e.get("effect_type") != "intercept"]
+    dvs = mancova_result.get("dependent_vars") or []
+    dv_text = _join(dvs) or "defek"
+
+    def add(priority, when, then, because):
+        actions.append({"priority": priority, "when": when, "then": then, "because": because})
+
+    # 1. faktor
+    for e in effects:
+        if e.get("effect_type") != "factor":
+            continue
+        label, ok, p = e["effect_label"], e.get("significant"), e.get("p_value")
+        facs = [f for f in facts.get("factors", []) if f["factor"] == label and f.get("diff") is not None]
+        if ok and facs:
+            f = facs[0]
+            top = next(g["mean"] for g in f["groups"] if g["label"] == f["top"])
+            low = next(g["mean"] for g in f["groups"] if g["label"] == f["low"])
+            pct = f", sekitar {_n(abs(f['diff_pct']), 1)}%" if f.get("diff_pct") is not None else ""
+            add("tinggi",
+                f"Ternak berada pada {label} “{f['top']}” (rata-rata {f['dv']} {_n(top)}, tertinggi; di “{f['low']}” hanya {_n(low)})",
+                f"Jadikan {label} “{f['top']}” prioritas pemeriksaan kulit, dan samakan pengelolaan dengan “{f['low']}” sebagai pembanding terbaik."
+                + _FACTOR_HINT.get(_concept(label), " Cari perbedaan kondisi pengelolaan antara dua kelompok itu."),
+                f"{label} berpengaruh signifikan ({_p(p)}); selisih rata-rata {_n(f['diff'])}{pct}.")
+        elif not ok:
+            add("pantau",
+                f"Bila memutuskan tindakan berdasarkan {label}",
+                f"Jangan jadikan {label} dasar keputusan: pada data ini belum terbukti berpengaruh. Alihkan tenaga ke faktor yang signifikan, dan tambah data bila ingin memastikan.",
+                f"{label} tidak signifikan ({_p(p)}).")
+
+    # 2. kovariat
+    rels = {}
+    for c in facts.get("covariate_relations", []):
+        rels.setdefault(c["cov"], []).append(c)
+    for e in effects:
+        if e.get("effect_type") != "covariate" or not e.get("significant"):
+            continue
+        label = e["effect_label"]
+        c = next((x for x in rels.get(label, []) if x.get("r") is not None), None)
+        if not c:
+            continue
+        up = c["r"] > 0
+        hint = _COV_HINT.get(_concept(label), f"pantau dan kendalikan {label} bila memungkinkan")
+        slope = f" (setiap +1 satuan {label}, {c['dv']} ≈ {'naik' if c['slope'] > 0 else 'turun'} {_n(abs(c['slope']), 3)})" if c.get("slope") else ""
+        add("sedang",
+            f"{label} {'tinggi' if up else 'rendah'}",
+            f"{hint[0].upper() + hint[1:]}." if up else f"Waspadai periode/area dengan {label} rendah: periksa kulit ternak lebih sering di sana.",
+            f"{label} berhubungan {'positif' if up else 'negatif'} dengan {c['dv']} (r = {_n(c['r'])}){slope}.")
+
+    # 3. bagian tubuh berisiko
+    for r in (facts.get("risk_map") or []):
+        if r.get("risk_level") == "high":
+            add("tinggi",
+                f"Defek terlihat di bagian {r['location']} (rata-rata {_n(r['mean_area_cm2'])} cm², risiko tinggi)",
+                f"Periksa bagian {r['location']} lebih dulu pada setiap kunjungan dan foto tiap pemeriksaan. Bila luasnya bertambah pada dua pemeriksaan berturut-turut, konsultasikan ke dokter hewan.",
+                f"Rata-rata luas defek {r['location']} jauh di atas rata-rata bagian tubuh lain pada data ini.")
+
+    # 4. asumsi
+    bad = [t["label"] for t in (assumption_result or {}).get("tests", []) if t.get("status") == "not_met"]
+    if bad:
+        add("pantau",
+            f"Asumsi {_join(bad)} tidak terpenuhi",
+            "Anggap hasil sebagai petunjuk awal, tunda keputusan besar (misalnya memindahkan ternak), perbaiki data/coba transformasi, lalu uji ulang.",
+            "Asumsi yang tidak terpenuhi membuat nilai p kurang dapat dipercaya.")
+
+    if not any(a["priority"] in ("tinggi", "sedang") for a in actions):
+        add("pantau",
+            f"Bila {dv_text} pada ternak mulai meningkat",
+            "Belum ada faktor yang terbukti berpengaruh, jadi gunakan tabel triase di atas: tindak lanjuti ternak yang masuk kategori tinggi dulu, dan tetap catat data tiap kunjungan.",
+            "Tidak ada pengaruh signifikan pada data ini.")
+
+    order = {"tinggi": 0, "sedang": 1, "pantau": 2}
+    return sorted(actions, key=lambda a: order.get(a["priority"], 9))[:8]
+
+
 class InterpretationService:
     """
     Interpretasi hasil analisis dalam bahasa awam. Menggunakan Generative AI
@@ -52,18 +183,29 @@ class InterpretationService:
             out = InterpretationService.generate_fallback(mancova_result, assumption_result, facts)
             out["source"] = "fallback_rule_based"
             out["fallback_reason"] = "GROQ_API_KEY tidak diset pada environment server."
-            return out
+            return InterpretationService._finish(out, mancova_result, assumption_result, facts)
 
         try:
             data = InterpretationService._call_groq(mancova_result, assumption_result, facts, api_key)
             out = InterpretationService._normalize(data)
             out["source"] = "generative_ai"
-            return out
+            return InterpretationService._finish(out, mancova_result, assumption_result, facts)
         except Exception as exc:
             out = InterpretationService.generate_fallback(mancova_result, assumption_result, facts)
             out["source"] = "fallback_rule_based"
             out["fallback_reason"] = f"Pemanggilan Generative AI gagal ({exc.__class__.__name__}): {exc}"
-            return out
+            return InterpretationService._finish(out, mancova_result, assumption_result, facts)
+
+    @staticmethod
+    def _finish(out, mancova_result, assumption_result, facts) -> dict:
+        """Lengkapi hasil dengan bagian yang dijamin ada: triase (dari data), aksi, dan catatan plot residual."""
+
+        out["triage"] = build_triage(facts)
+        if not out.get("actions"):
+            out["actions"] = build_actions_fallback(mancova_result, assumption_result, facts)
+        if not out.get("residual_notes"):
+            out["residual_notes"] = _residual_notes(assumption_result)
+        return out
 
     # ------------------------------------------------------------------
     @staticmethod
@@ -101,6 +243,21 @@ class InterpretationService:
                 }
                 for t in assumption_result.get("tests", [])
             ],
+            "grafik_residual": [
+                {
+                    "variabel": d["dv"], "durbin_watson": round(d["dw"], 3), "korelasi_lag1": round(d["r1"], 3),
+                    "pergeseran_rata_rata_awal_vs_akhir": round(d["drift"], 3),
+                    "terhadap_kovariat": [
+                        {"kovariat": c["cov"], "p_lengkungan": None if c["curv_p"] is None else round(c["curv_p"], 4),
+                         "korelasi_sebaran": round(c["spread_r"], 3)}
+                        for c in d["cov"]
+                    ],
+                }
+                for t in assumption_result.get("tests", []) if t.get("name") == "independensi_pengamatan" and isinstance(t.get("viz"), dict)
+                for d in t["viz"].get("series", [])
+            ],
+            "sebaran_defek_data": facts.get("overall"),
+            "peta_risiko_bagian_tubuh": facts.get("risk_map"),
         }
 
     @staticmethod
@@ -117,11 +274,15 @@ ATURAN:
 6. Jelaskan status uji asumsi secara awam. Jika ada asumsi yang tidak terpenuhi, jelaskan dampaknya terhadap kepercayaan hasil dan sarankan langkah (mis. transformasi data, periksa pencilan, tambah sampel).
 7. Bila ada transformasi data, sebutkan bahwa uji dilakukan pada data yang sudah ditransformasi sedangkan rata-rata di atas dalam satuan asli.
 8. Bila "metode" adalah Regresi Linier: kovariat adalah PREDIKTOR (bukan pengendali). Jelaskan R² (berapa persen keragaman variabel dependen yang dijelaskan model), arti koefisien b (perubahan variabel dependen per kenaikan 1 satuan prediktor, prediktor lain tetap), arah hubungan, dan prediktor mana yang signifikan. Jangan menyebut faktor, kelompok, atau post-hoc.
-9. Jawab HANYA dengan satu objek JSON valid (tanpa teks lain, tanpa markdown) dengan bentuk:
+9. REKOMENDASI AKSI (penting): pengguna adalah orang lapangan, jadi jangan berhenti pada deskripsi. Tulis "actions" berupa 4-8 skenario berpola JIKA-MAKA yang konkret dan dapat dikerjakan, diurutkan dari prioritas tertinggi. Setiap skenario: "priority" (tinggi/sedang/pantau), "when" (kondisi di lapangan atau pada data, memakai kelompok/angka dari DATA), "then" (tindakan jelas: apa, di mana, kapan/seberapa sering), "because" (dasar singkat dari hasil analisis, sebut angkanya). Gunakan "sebaiknya/pertimbangkan", jangan mendiagnosis penyakit; untuk kondisi parah sarankan konsultasi dokter hewan. Jangan menyarankan tindakan yang tidak punya dasar pada DATA. Bila efek tidak signifikan, katakan bahwa faktor itu tidak perlu dijadikan dasar keputusan.
+10. "residual_notes": deskripsikan dengan bahasa awam apa yang ditunjukkan grafik residual (menurut urutan pengamatan, dan terhadap tiap kovariat) memakai angka pada "grafik_residual": acak = baik; pola gelombang/naik-turun (Durbin-Watson jauh dari 2), lengkungan (p_lengkungan kecil), atau corong (korelasi_sebaran besar) = masalah. Satu kalimat-dua kalimat per grafik, sertakan apa yang sebaiknya dilakukan bila bermasalah.
+11. Jawab HANYA dengan satu objek JSON valid (tanpa teks lain, tanpa markdown) dengan bentuk:
 {{
   "narrative": "ringkasan 3-5 kalimat: apa yang diuji, hasil utamanya, dan kesimpulannya",
   "findings": [{{"effect": "<nama efek persis seperti pada DATA>", "title": "judul singkat", "explanation": "penjelasan rinci 3-6 kalimat", "significant": true}}],
   "practical": ["saran praktis 1", "saran praktis 2"],
+  "actions": [{{"priority": "tinggi", "when": "Jika ...", "then": "Maka ...", "because": "dasar dari analisis"}}],
+  "residual_notes": ["deskripsi grafik residual 1", "deskripsi grafik residual 2"],
   "assumption_summary": "penjelasan awam tentang uji asumsi dan dampaknya",
   "next_steps": ["langkah lanjutan 1", "langkah lanjutan 2"],
   "caveat": "catatan kehati-hatian atau null"
@@ -181,8 +342,19 @@ DATA:
         if not findings and not data.get("narrative"):
             raise ValueError("Isi JSON dari Generative AI tidak lengkap.")
 
+        actions = []
+        for a in (data.get("actions") or [])[:8]:
+            if isinstance(a, dict) and a.get("then"):
+                pr = str(a.get("priority", "")).lower().strip()
+                actions.append({
+                    "priority": pr if pr in ("tinggi", "sedang", "pantau") else "sedang",
+                    "when": s(a.get("when"), 400), "then": s(a.get("then"), 700), "because": s(a.get("because"), 400),
+                })
+
         caveat = data.get("caveat")
         return {
+            "actions": actions,
+            "residual_notes": [s(x, 700) for x in (data.get("residual_notes") or []) if x][:8],
             "narrative": s(data.get("narrative"), 2500),
             "findings": findings,
             "practical": [s(x, 600) for x in (data.get("practical") or []) if x][:8],

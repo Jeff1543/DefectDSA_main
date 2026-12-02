@@ -23,6 +23,7 @@ from app.api.core.config import (
     MAX_FILE_SIZE_BYTES,
     PREVIEW_ROWS,
 )
+from app.api.services.smart_import import analyze_dataset, convert as smart_convert, make_group_column
 from app.api.utils.errors import FileError
 
 
@@ -675,6 +676,12 @@ def upload_dataset(
     if df.empty:
         raise FileError("Dataset kosong.")
 
+    # Impor pintar: rapikan angka/kategori & ubah format panjang -> lebar.
+    df, changes = smart_convert(df)
+
+    if df.empty:
+        raise FileError("Dataset kosong.")
+
     dataset_id = _generate_dataset_id()
 
     _DATASETS[dataset_id] = {
@@ -682,6 +689,7 @@ def upload_dataset(
         "filename": filename,
         "cleaned": False,
         "created_at": time.time(),
+        "changes": changes,
     }
 
     if token:
@@ -691,6 +699,7 @@ def upload_dataset(
         "dataset_id": dataset_id,
         "profile": profile_dataset(df),
         "read_info": read_info,
+        "smart": {**analyze_dataset(df), "changes": changes},
     }
 
 
@@ -913,3 +922,30 @@ def convert_column_type(dataset_id: str, column: str, to: str) -> dict:
     _DATASETS[dataset_id]["cleaned"] = False
 
     return profile_dataset(new_df)
+
+
+def describe_dataset(dataset_id: str) -> dict:
+    """Profil + hasil pengenalan kolom/kelengkapan terbaru untuk dataset di memori."""
+
+    df = get_dataset(dataset_id)
+    changes = _DATASETS[dataset_id].get("changes", [])
+
+    return {"profile": profile_dataset(df), "smart": {**analyze_dataset(df), "changes": changes}}
+
+
+def add_group_column(dataset_id: str, source: str, name: str, n_groups: int) -> dict:
+    """Menambah kolom kelompok (kategori) yang dibuat dari kolom angka."""
+
+    df = get_dataset(dataset_id)
+
+    try:
+        new_df = make_group_column(df, source, name, n_groups)
+    except ValueError as exc:
+        raise FileError(str(exc)) from exc
+
+    _DATASETS[dataset_id]["data"] = new_df
+    _DATASETS[dataset_id]["changes"] = list(_DATASETS[dataset_id].get("changes", [])) + [
+        {"type": "tambah", "column": name, "text": f"Kolom kelompok “{name}” dibuat dari “{source}” ({n_groups} kelompok)."}
+    ]
+
+    return describe_dataset(dataset_id)

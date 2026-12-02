@@ -51,6 +51,42 @@ const Insight = (() => {
     ["H0 (hipotesis nol)", "Anggapan awal bahwa tidak ada pengaruh/perbedaan (atau pada uji asumsi: syarat terpenuhi). H0 ditolak bila p kurang dari 0,05."],
   ];
 
+  const LEVEL = { tinggi: "Tinggi", sedang: "Sedang", rendah: "Rendah", pantau: "Pantau" };
+
+  // Rekomendasi aksi lapangan: tabel triase (dari data) + skenario JIKA–MAKA.
+  function renderActions(ai) {
+    const triage = ai.triage || [];
+    const actions = ai.actions || [];
+    if (!triage.length && !actions.length) return "";
+
+    const tri = triage
+      .map(
+        (t) => `<div class="act-tri"><h5>Tingkat prioritas ternak — ${esc(t.variable)}</h5>
+        <div class="act-tri-rows">${t.levels
+          .map((l) => `<div class="act-row lv-${esc(l.level)}"><span class="act-lv">${esc(LEVEL[l.level] || l.level)}</span><div><b>${esc(l.condition)}</b><p>${esc(l.action)}</p></div></div>`)
+          .join("")}</div></div>`
+      )
+      .join("");
+
+    const acts = actions
+      .map(
+        (a) => `<article class="act-card pr-${esc(a.priority)}">
+          <header><span class="act-pr">${esc(LEVEL[a.priority] || a.priority)}</span></header>
+          <p class="act-if"><b>Jika</b> ${esc((a.when || "").replace(/^(jika|bila|ketika)\s+/i, ""))}</p>
+          <p class="act-then"><b>Maka</b> ${esc((a.then || "").replace(/^maka\s+/i, ""))}</p>
+          ${a.because ? `<p class="act-why">Dasar: ${esc(a.because)}</p>` : ""}
+        </article>`
+      )
+      .join("");
+
+    return `<section class="ins-actions">
+      <h3>Rekomendasi aksi di lapangan</h3>
+      <p class="act-sub">Bukan hanya hasil, tetapi apa yang sebaiknya dilakukan. Skenario di bawah disusun dari angka pada data Anda; sesuaikan dengan SOP peternakan dan konsultasikan ke dokter hewan untuk kasus parah.</p>
+      ${actions.length ? `<div class="act-grid">${acts}</div>` : ""}
+      ${tri}
+    </section>`;
+  }
+
   function render(result) {
     const ai = result.ai_insight || {};
     const viz = result.insight_viz || { factors: [], covariates: [] };
@@ -75,9 +111,12 @@ const Insight = (() => {
 
     return `
       <div class="ins-summary"><p>${esc(ai.narrative || "")}</p></div>
+      ${renderActions(ai)}
+      <h3 class="ins-sub">Penjelasan tiap temuan</h3>
       <div class="ins-finds">${cards}</div>
       ${list("Arti praktis untuk Anda", ai.practical)}
       ${ai.assumption_summary ? `<div class="ins-block"><h4>Tentang uji asumsi</h4><p>${esc(ai.assumption_summary)}</p></div>` : ""}
+      ${list("Pembacaan grafik residual (independensi, kelurusan, sebaran)", ai.residual_notes)}
       ${caveat ? `<div class="notice notice-warn" style="margin:14px 0;"><strong>Catatan kehati-hatian:</strong> ${esc(caveat)}</div>` : ""}
       ${list("Langkah selanjutnya", ai.next_steps)}
       <details class="ins-gloss"><summary>Arti istilah yang dipakai</summary>
@@ -85,5 +124,5 @@ const Insight = (() => {
       <p class="insight-source">${source}.</p>`;
   }
 
-  return { render };
+  return { render, renderActions };
 })();

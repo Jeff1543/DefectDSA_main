@@ -107,6 +107,7 @@ document.addEventListener("DOMContentLoaded", () => {
         filename: selectedFile.name,
         profile: data.profile,
         readInfo: data.read_info || null,
+        smart: data.smart || null,
         cleaned: false,
         selection: null,
         result: null,

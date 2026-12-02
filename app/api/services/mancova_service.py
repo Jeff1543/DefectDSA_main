@@ -486,12 +486,19 @@ class MancovaService:
     _ASSUMPTION_META = {
         "independensi_pengamatan": {
             "label": "Independensi Pengamatan",
-            "meaning": "Setiap pengamatan (misalnya satu ekor sapi) tidak saling memengaruhi.",
-            "test_name": "Berdasarkan desain penelitian",
+            "meaning": "Setiap pengamatan (misalnya satu ekor sapi) tidak saling memengaruhi; sisa perhitungan (residual) tidak membentuk pola menurut urutan data.",
+            "test_name": "Durbin-Watson + autokorelasi lag-1 (residual menurut urutan baris)",
+            "met": (
+                "Residual tidak menunjukkan keterkaitan antar pengamatan yang berurutan (p = {p}, di atas 0,05). "
+                "Lihat grafik residual di bawah untuk memastikan titik tersebar acak di sekitar garis nol."
+            ),
+            "not_met": (
+                "Residual pengamatan yang berurutan saling berkaitan (p = {p}, di bawah 0,05), "
+                "sehingga pengamatan tampak tidak sepenuhnya independen. Hasil uji F dapat terlalu optimistis."
+            ),
             "info": (
-                "Asumsi ini ditentukan oleh cara data dikumpulkan sehingga tidak "
-                "dapat diuji otomatis. Pastikan satu baris data mewakili satu "
-                "pengamatan yang terpisah."
+                "Data terlalu sedikit (kurang dari 8 pengamatan) untuk memeriksa pola residual. "
+                "Pastikan satu baris data mewakili satu pengamatan yang terpisah."
             ),
         },
         "linearitas_kovariat_dependen": {
@@ -564,7 +571,7 @@ class MancovaService:
         },
     }
 
-    _ASSUMPTION_H = {'independensi_pengamatan': (None, None, []), 'linearitas_kovariat_dependen': ('Hubungan kovariat dengan variabel dependen linear (model lurus sudah cukup).', 'Hubungan tidak linear (ada lengkungan yang tidak tertangkap model lurus).', [('transform', 'Transformasi variabel', 'Bila hubungan melengkung, transformasi kovariat atau variabel dependen (mis. log atau akar kuadrat) sering meluruskannya.'), ('info', 'Tambah suku kuadrat kovariat', 'Memasukkan kovariat kuadrat (x²) ke model dapat menangkap hubungan melengkung (di luar fitur sistem saat ini).'), ('info', 'Periksa pencilan', 'Satu-dua titik ekstrem dapat membuat hubungan tampak melengkung. Periksa grafik sebar di atas.')]), 'normalitas_multivariat': ('Residual variabel dependen berdistribusi normal.', 'Residual variabel dependen tidak berdistribusi normal.', [('transform', 'Transformasi data', 'Log atau akar kuadrat untuk data condong ke kanan (ekor panjang di nilai besar), kuadrat untuk condong ke kiri, atau Box-Cox yang memilih transformasi terbaik otomatis.'), ('info', 'Periksa pencilan', 'Nilai ekstrem sering membuat data tidak normal. Cek apakah salah input; hapus hanya jika memang salah.'), ('info', 'Tambah jumlah sampel', "Dengan sampel yang cukup besar (sekitar 30 data per kelompok atau lebih) hasil MANOVA/MANCOVA cukup tahan terhadap pelanggaran normalitas; Pillai's trace paling robust.")]), 'normalitas_residual': ('Residual model berdistribusi normal.', 'Residual model tidak berdistribusi normal.', [('transform', 'Transformasi data', 'Log atau akar kuadrat untuk data condong ke kanan, kuadrat untuk condong ke kiri, atau Box-Cox. Setelah itu sistem menguji ulang.'), ('info', 'Periksa pencilan', 'Nilai ekstrem sering menyebabkan residual tidak normal. Cek apakah salah input.'), ('info', 'Gunakan uji non-parametrik', 'Bila transformasi tidak membantu, Kruskal-Wallis (untuk 1 faktor) adalah alternatif yang tidak mensyaratkan normalitas (di luar fitur sistem saat ini).')]), 'homogenitas_matriks_kovarians': ('Matriks kovarians variabel dependen sama di semua kelompok.', 'Matriks kovarians berbeda antar kelompok.', [('info', "Gunakan Pillai's trace", "Statistik ini paling tahan terhadap pelanggaran Box's M. Sistem sudah menampilkannya pada tabel hasil; jadikan itu acuan."), ('transform', 'Transformasi data', 'Log atau akar kuadrat sering menyamakan keragaman antar kelompok.'), ('info', 'Seimbangkan ukuran kelompok', "Bila jumlah data tiap kelompok mirip, pelanggaran ini jauh lebih tidak berpengaruh. Catatan: Box's M sangat sensitif, p kecil pada sampel besar sering tidak berdampak praktis.")]), 'homogenitas_ragam': ('Ragam (variasi) variabel dependen sama di semua kelompok.', 'Ragam berbeda di setidaknya satu kelompok.', [('transform', 'Transformasi data', 'Log atau akar kuadrat biasanya menyamakan ragam, terutama bila kelompok dengan rata-rata besar juga memiliki sebaran lebar.'), ('info', 'Seimbangkan ukuran kelompok', 'Dengan jumlah data per kelompok yang mirip, uji F lebih tahan terhadap ragam yang tidak sama.'), ('info', 'Gunakan Welch ANOVA', 'Alternatif yang tidak mensyaratkan ragam sama (di luar fitur sistem saat ini).')]), 'homogenitas_kemiringan_regresi': ('Pengaruh kovariat terhadap dependen sama di semua kelompok (tidak ada interaksi faktor × kovariat).', 'Pengaruh kovariat berbeda antar kelompok (ada interaksi).', [('info', 'Analisis terpisah per kelompok', 'Bila kemiringan berbeda, jalankan analisis untuk tiap kelompok, atau masukkan suku interaksi ke model (di luar fitur sistem saat ini).'), ('transform', 'Transformasi variabel', 'Kadang perbedaan kemiringan hilang setelah variabel ditransformasi.'), ('info', 'Pertimbangkan tanpa kovariat', 'Bila kovariat tidak seragam pengaruhnya, analisis tanpa kovariat (ANOVA/MANOVA) lebih jujur.')])}
+    _ASSUMPTION_H = {'independensi_pengamatan': ('Residual pengamatan yang berurutan tidak berkorelasi (pengamatan saling bebas).', 'Residual pengamatan yang berurutan berkorelasi (pengamatan tidak saling bebas).', [('info', 'Periksa urutan baris data', 'Uji ini membaca baris sesuai urutan di file. Bila baris diurutkan menurut kelompok/ketinggian/tanggal, pola bisa muncul padahal pengamatannya tetap bebas. Acak urutan baris atau susun sesuai urutan pengambilan data, lalu uji ulang.'), ('info', 'Cek data berulang pada hewan yang sama', 'Bila satu sapi diukur beberapa kali (misalnya pagi dan sore), baris-barisnya saling berkaitan. Gunakan satu baris per sapi, atau gunakan analisis pengukuran berulang/model campuran (di luar fitur sistem saat ini).'), ('info', 'Cek pengelompokan alami', 'Sapi dari kandang/peternakan yang sama cenderung mirip. Tambahkan kandang/peternakan sebagai faktor, atau analisis terpisah per kandang.'), ('info', 'Perbaiki rancangan pengambilan data', 'Pengambilan sampel acak dari populasi yang sama mengurangi keterkaitan antar pengamatan.')]), 'linearitas_kovariat_dependen': ('Hubungan kovariat dengan variabel dependen linear (model lurus sudah cukup).', 'Hubungan tidak linear (ada lengkungan yang tidak tertangkap model lurus).', [('transform', 'Transformasi variabel', 'Bila hubungan melengkung, transformasi kovariat atau variabel dependen (mis. log atau akar kuadrat) sering meluruskannya.'), ('info', 'Tambah suku kuadrat kovariat', 'Memasukkan kovariat kuadrat (x²) ke model dapat menangkap hubungan melengkung (di luar fitur sistem saat ini).'), ('info', 'Periksa pencilan', 'Satu-dua titik ekstrem dapat membuat hubungan tampak melengkung. Periksa grafik sebar di atas.')]), 'normalitas_multivariat': ('Residual variabel dependen berdistribusi normal.', 'Residual variabel dependen tidak berdistribusi normal.', [('transform', 'Transformasi data', 'Log atau akar kuadrat untuk data condong ke kanan (ekor panjang di nilai besar), kuadrat untuk condong ke kiri, atau Box-Cox yang memilih transformasi terbaik otomatis.'), ('info', 'Periksa pencilan', 'Nilai ekstrem sering membuat data tidak normal. Cek apakah salah input; hapus hanya jika memang salah.'), ('info', 'Tambah jumlah sampel', "Dengan sampel yang cukup besar (sekitar 30 data per kelompok atau lebih) hasil MANOVA/MANCOVA cukup tahan terhadap pelanggaran normalitas; Pillai's trace paling robust.")]), 'normalitas_residual': ('Residual model berdistribusi normal.', 'Residual model tidak berdistribusi normal.', [('transform', 'Transformasi data', 'Log atau akar kuadrat untuk data condong ke kanan, kuadrat untuk condong ke kiri, atau Box-Cox. Setelah itu sistem menguji ulang.'), ('info', 'Periksa pencilan', 'Nilai ekstrem sering menyebabkan residual tidak normal. Cek apakah salah input.'), ('info', 'Gunakan uji non-parametrik', 'Bila transformasi tidak membantu, Kruskal-Wallis (untuk 1 faktor) adalah alternatif yang tidak mensyaratkan normalitas (di luar fitur sistem saat ini).')]), 'homogenitas_matriks_kovarians': ('Matriks kovarians variabel dependen sama di semua kelompok.', 'Matriks kovarians berbeda antar kelompok.', [('info', "Gunakan Pillai's trace", "Statistik ini paling tahan terhadap pelanggaran Box's M. Sistem sudah menampilkannya pada tabel hasil; jadikan itu acuan."), ('transform', 'Transformasi data', 'Log atau akar kuadrat sering menyamakan keragaman antar kelompok.'), ('info', 'Seimbangkan ukuran kelompok', "Bila jumlah data tiap kelompok mirip, pelanggaran ini jauh lebih tidak berpengaruh. Catatan: Box's M sangat sensitif, p kecil pada sampel besar sering tidak berdampak praktis.")]), 'homogenitas_ragam': ('Ragam (variasi) variabel dependen sama di semua kelompok.', 'Ragam berbeda di setidaknya satu kelompok.', [('transform', 'Transformasi data', 'Log atau akar kuadrat biasanya menyamakan ragam, terutama bila kelompok dengan rata-rata besar juga memiliki sebaran lebar.'), ('info', 'Seimbangkan ukuran kelompok', 'Dengan jumlah data per kelompok yang mirip, uji F lebih tahan terhadap ragam yang tidak sama.'), ('info', 'Gunakan Welch ANOVA', 'Alternatif yang tidak mensyaratkan ragam sama (di luar fitur sistem saat ini).')]), 'homogenitas_kemiringan_regresi': ('Pengaruh kovariat terhadap dependen sama di semua kelompok (tidak ada interaksi faktor × kovariat).', 'Pengaruh kovariat berbeda antar kelompok (ada interaksi).', [('info', 'Analisis terpisah per kelompok', 'Bila kemiringan berbeda, jalankan analisis untuk tiap kelompok, atau masukkan suku interaksi ke model (di luar fitur sistem saat ini).'), ('transform', 'Transformasi variabel', 'Kadang perbedaan kemiringan hilang setelah variabel ditransformasi.'), ('info', 'Pertimbangkan tanpa kovariat', 'Bila kovariat tidak seragam pengaruhnya, analisis tanpa kovariat (ANOVA/MANOVA) lebih jujur.')])}
 
     @staticmethod
     def _covariate_problem(df, covariates) -> str | None:
@@ -691,6 +698,134 @@ class MancovaService:
             "status": "met" if p_value >= 0.05 else "not_met",
             "statistic": statistic,
             "p_value": p_value,
+        }
+
+    @staticmethod
+    def _residual_diagnostics(df, dependent_vars, independent_vars, covariates):
+        """Residual menurut urutan baris + terhadap tiap kovariat, lengkap dengan ukuran ringkasnya."""
+
+        from statsmodels.stats.stattools import durbin_watson
+
+        out = []
+        for dv in dependent_vars[:4]:
+            rhs = [f"C({v})" for v in independent_vars] + list(covariates)
+            if not rhs:
+                continue
+            try:
+                fit = ols(f"{dv} ~ " + " + ".join(rhs), data=df).fit()
+            except Exception:
+                continue
+
+            resid = fit.resid.dropna().astype(float)
+            n = int(len(resid))
+            if n < 8 or resid.nunique() < 2:
+                continue
+
+            r = resid.to_numpy()
+            dw = float(durbin_watson(r))
+            r1 = float(np.corrcoef(r[:-1], r[1:])[0, 1]) if np.std(r[:-1]) > 0 and np.std(r[1:]) > 0 else 0.0
+            t = r1 * np.sqrt((n - 2) / max(1e-12, 1 - r1 * r1))
+            p = float(2 * stats.t.sf(abs(t), n - 2))
+
+            # Pola menurut urutan: bandingkan rata-rata residual separuh awal vs separuh akhir.
+            half = n // 2
+            drift = float(r[half:].mean() - r[:half].mean())
+            drift_p = float(stats.ttest_ind(r[:half], r[half:], equal_var=False).pvalue) if half >= 3 else 1.0
+
+            step = max(1, n // 150)
+            entry = {
+                "dv": dv, "n": n, "dw": dw, "r1": r1, "p": p,
+                "drift": drift, "drift_p": drift_p,
+                "order": [[int(i + 1), float(v)] for i, v in enumerate(r)][::step],
+                "cov": [],
+            }
+
+            for cv in covariates:
+                try:
+                    pair = pd.DataFrame({"x": pd.to_numeric(df.loc[resid.index, cv], errors="coerce"), "e": resid}).dropna()
+                except Exception:
+                    continue
+                if len(pair) < 8 or pair["x"].nunique() < 3:
+                    continue
+                x = pair["x"].to_numpy(float)
+                e = pair["e"].to_numpy(float)
+                xc = (x - x.mean()) / (x.std() or 1.0)
+                curv_p = None
+                try:
+                    X = np.column_stack([np.ones_like(xc), xc, xc ** 2])
+                    beta, *_ = np.linalg.lstsq(X, e, rcond=None)
+                    res = e - X @ beta
+                    dfree = len(e) - 3
+                    se = np.sqrt(res @ res / dfree * np.linalg.inv(X.T @ X)[2, 2])
+                    curv_p = float(2 * stats.t.sf(abs(beta[2] / se), dfree)) if se > 0 else None
+                except Exception:
+                    pass
+                # sebaran (corong): korelasi |residual| dengan kovariat
+                spread_r = float(stats.spearmanr(x, np.abs(e))[0]) if len(e) >= 8 else 0.0
+                s2 = max(1, len(pair) // 150)
+                entry["cov"].append({
+                    "cov": cv, "curv_p": curv_p, "spread_r": spread_r if np.isfinite(spread_r) else 0.0,
+                    "points": [[float(a), float(b)] for a, b in zip(x, e)][::s2],
+                })
+            out.append(entry)
+        return out
+
+    @staticmethod
+    def _describe_residuals(diag) -> list[str]:
+        """Deskripsi pembacaan grafik residual (aturan), dipakai di halaman asumsi."""
+
+        notes = []
+        fmt = lambda v, d=2: f"{v:.{d}f}".replace(".", ",")
+        for d in diag:
+            if d["p"] >= 0.05 and d["drift_p"] >= 0.05:
+                notes.append(
+                    f"Residual {d['dv']} menurut urutan pengamatan tersebar acak di sekitar garis nol, tanpa naik-turun beraturan "
+                    f"(Durbin-Watson = {fmt(d['dw'])}; ideal mendekati 2). Tidak ada tanda bahwa pengamatan berurutan saling memengaruhi."
+                )
+            else:
+                why = []
+                if d["p"] < 0.05 and d["r1"] > 0:
+                    why.append("residual yang berdekatan cenderung searah (membentuk gelombang/kelompok yang sama)")
+                elif d["p"] < 0.05:
+                    why.append("residual cenderung berganti tanda dari satu pengamatan ke berikutnya")
+                if d["drift_p"] < 0.05:
+                    why.append("rata-rata residual bergeser antara separuh awal dan separuh akhir data" + (" (naik)" if d["drift"] > 0 else " (turun)"))
+                notes.append(
+                    f"Residual {d['dv']} menurut urutan pengamatan menunjukkan pola: {'; '.join(why) or 'tidak sepenuhnya acak'} "
+                    f"(Durbin-Watson = {fmt(d['dw'])}, korelasi lag-1 = {fmt(d['r1'])}). Periksa apakah urutan baris mengikuti kelompok/waktu atau ada data berulang pada hewan yang sama."
+                )
+
+            for c in d["cov"]:
+                issues = []
+                if c["curv_p"] is not None and c["curv_p"] < 0.05:
+                    issues.append("titik membentuk lengkungan (hubungan tidak sepenuhnya lurus)")
+                if abs(c["spread_r"]) > 0.4:
+                    issues.append("sebaran residual melebar" if c["spread_r"] > 0 else "sebaran residual menyempit")
+                if issues:
+                    notes.append(
+                        f"Residual {d['dv']} terhadap {c['cov']}: {'; '.join(issues)} seiring {c['cov']} bertambah. "
+                        "Pertimbangkan transformasi data atau periksa pencilan."
+                    )
+                else:
+                    notes.append(
+                        f"Residual {d['dv']} terhadap {c['cov']} tersebar acak di sekitar nol tanpa lengkungan atau corong, "
+                        f"sehingga {c['cov']} cukup tertangkap model."
+                    )
+        return notes
+
+    @staticmethod
+    def _run_independence(df, dependent_vars, independent_vars, covariates) -> dict:
+        diag = MancovaService._residual_diagnostics(df, dependent_vars, independent_vars, covariates)
+        if not diag:
+            return {"status": "info", "p_value": None, "statistic": None, "_diag": []}
+
+        worst = min(diag, key=lambda d: d["p"])
+        status = "not_met" if worst["p"] < 0.05 else "met"
+        return {
+            "status": status,
+            "p_value": worst["p"],
+            "statistic": worst["dw"],
+            "_diag": diag,
         }
 
     @staticmethod
@@ -966,15 +1101,16 @@ class MancovaService:
                 "skipped": True,
             }
 
-        # 1. Independensi (informasional)
+        # 1. Independensi: pola residual menurut urutan pengamatan (Durbin-Watson + lag-1)
+        indep = MancovaService._run_independence(
+            df, dependent_vars, independent_vars, covariates
+        )
+        indep_diag = indep.pop("_diag")
         tests.append({
             "name": "independensi_pengamatan",
-            "type": "informational",
-            "status": "info",
-            "message": (
-                "Independensi pengamatan merupakan asumsi berbasis desain "
-                "penelitian dan tidak dapat dinilai secara otomatis dari dataset."
-            ),
+            "type": "statistical" if indep["status"] != "info" else "informational",
+            **indep,
+            "_diag": indep_diag,
         })
 
         # 2. Linearitas (hanya bila ada kovariat)
@@ -1065,6 +1201,15 @@ class MancovaService:
         for test in tests:
             name = test["name"]
             try:
+                if name == "independensi_pengamatan":
+                    diag = test.pop("_diag", [])
+                    if diag:
+                        test["viz"] = {
+                            "type": "residual_diag",
+                            "series": diag,
+                            "notes": MancovaService._describe_residuals(diag),
+                        }
+                    continue
                 if name in ("normalitas_multivariat", "normalitas_residual"):
                     test["viz"] = MancovaService._viz_normality(
                         df, dependent_vars, independent_vars, covariates, multivariate)
@@ -1084,6 +1229,7 @@ class MancovaService:
                 test["viz"] = None   # visualisasi tidak boleh menggagalkan uji
 
         for test in tests:
+            test.pop("_diag", None)
             MancovaService._decorate_assumption(test)
 
         statistical = [t for t in tests if t["type"] == "statistical"]
@@ -1424,6 +1570,11 @@ class MancovaService:
                 if key in location:
                     location = value
                     break
+            else:
+                # sinonim (Cheek, Shoulder, Rump, Belly, ...) dari kamus impor pintar
+                from app.api.services.smart_import import location_key
+
+                location = location_key(location) or location
 
             if overall_std == 0 or pd.isna(overall_std):
                 risk_level = "not_evaluated"

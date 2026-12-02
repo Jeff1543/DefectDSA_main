@@ -31,6 +31,13 @@ class CleanRequest(BaseModel):
         return self
 
 
+class AddGroupColumnRequest(BaseModel):
+    dataset_id: str
+    source: str
+    name: str
+    n_groups: int = 3
+
+
 class ConvertTypeRequest(BaseModel):
     dataset_id: str
     column: str

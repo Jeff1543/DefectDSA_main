@@ -99,6 +99,23 @@ document.addEventListener("DOMContentLoaded", () => {
         )
         .join("")}</div></div>`;
     }
+    if (v.type === "residual_diag") {
+      const plots = v.series
+        .map((d) => {
+          const order = `<div class="ch-box"><h5>Residual ${esc(d.dv)} menurut urutan pengamatan</h5>${Charts.residualPlot(d.order, { xTitle: "Urutan pengamatan / nomor baris (sumbu X)", yTitle: "Residual (sumbu Y)", connect: true, intX: true })}
+            <p class="ch-cap">Titik yang tersebar acak di sekitar garis nol berarti pengamatan saling bebas. Pola gelombang, naik/turun beraturan, atau kelompok titik yang searah menandakan keterkaitan antar pengamatan. Durbin-Watson = <b>${RS.fmtNum(d.dw, 2)}</b> (ideal ≈ 2), korelasi lag-1 = <b>${RS.fmtNum(d.r1, 2)}</b>.</p></div>`;
+          const covs = d.cov
+            .map((c) => `<div class="ch-box"><h5>Residual ${esc(d.dv)} terhadap ${esc(c.cov)}</h5>${Charts.residualPlot(c.points, { xTitle: `${c.cov} (sumbu X)`, yTitle: "Residual (sumbu Y)" })}
+              <p class="ch-cap">Sebaran acak tanpa lengkungan atau corong = kovariat sudah tertangkap model. Lengkungan menandakan hubungan tidak lurus; sebaran yang melebar (corong) menandakan ragam tidak seragam.</p></div>`)
+            .join("");
+          return `<div class="ch-row">${order}${covs}</div>`;
+        })
+        .join("");
+      const notes = (v.notes || []).length
+        ? `<div class="as-notes"><h5>Pembacaan grafik residual</h5><ul>${v.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul></div>`
+        : "";
+      return `<div class="as-viz">${plots}${notes}</div>`;
+    }
     if (v.type === "group_box") {
       return `<div class="as-viz"><div class="ch-box"><h5>Sebaran ${esc(v.variable)} tiap kelompok</h5>${Charts.boxGroups(v.groups, { xLabel: "Kelompok (sumbu X)", yLabel: v.variable + " (sumbu Y)" })}
         <p class="ch-cap">Bila tinggi kotak (sebaran data) tiap kelompok mirip, ragamnya homogen. Kotak yang jauh lebih tinggi/pendek menandakan ragam berbeda.</p></div></div>`;
@@ -241,7 +258,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const reco = bad.length
       ? `Analisis tetap dapat dilanjutkan, tetapi hasil ${esc(m.code)} perlu ditafsirkan hati-hati. Coba <a href="#asTr" data-open-transform style="text-decoration:underline;">transformasi data</a> di bawah untuk membantu memenuhi asumsi, lalu uji ulang.`
-      : `Data memenuhi seluruh asumsi yang dapat diuji, sehingga hasil ${esc(m.code)} dapat ditafsirkan dengan lebih yakin.${manual.length ? " Asumsi independensi tetap perlu Anda pastikan dari cara pengambilan data." : ""}`;
+      : `Data memenuhi seluruh asumsi yang dapat diuji, sehingga hasil ${esc(m.code)} dapat ditafsirkan dengan lebih yakin.${manual.length ? " Data terlalu sedikit untuk memeriksa pola residual; pastikan satu baris mewakili satu pengamatan yang terpisah." : ""}`;
 
     document.getElementById("asSide").innerHTML = `
       <div class="as-sum ${bad.length ? "warn" : ""}">

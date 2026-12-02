@@ -924,3 +924,50 @@
 .sp-preview th { background: var(--gray-100, #f3f3f4); font-weight: 700; }
 .sp-empty { font-size: .85rem; color: var(--slate-500); }
 .sp-actions { display: flex; justify-content: flex-end; gap: 12px; margin-top: 16px; }
+
+/* ---- Templat berkolom tetap & catatan impor pintar ---- */
+.smart-note { display: flex; gap: 12px; align-items: flex-start; margin: 22px 0 14px; padding: 14px 16px; border: 1px solid var(--gray-200); border-radius: var(--radius-md); background: var(--white); }
+.smart-note .smart-ico { font-size: 1.3rem; line-height: 1.2; }
+.smart-note strong { display: block; color: var(--slate-900); margin-bottom: 2px; }
+.smart-note span { color: var(--slate-600); font-size: 0.9rem; line-height: 1.5; }
+.tpl-cols-title { margin: 22px 0 8px; font-size: 0.95rem; color: var(--slate-900); }
+.tpl-cols { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+.tpl-cols th { text-align: left; font-size: 0.74rem; letter-spacing: .04em; text-transform: uppercase; color: var(--slate-500); padding: 8px 10px; border-bottom: 1px solid var(--gray-200); }
+.tpl-cols td { padding: 9px 10px; border-bottom: 1px solid var(--gray-100, #efeff2); vertical-align: top; color: var(--slate-700); }
+.tpl-tag { display: inline-block; font-size: 0.74rem; font-weight: 600; padding: 2px 9px; border-radius: 999px; white-space: nowrap; }
+.t-id { background: #f3f4f6; color: #4b5563; }
+.t-grp { background: #dbeafe; color: #1d4ed8; }
+.t-cov { background: #d1fae5; color: #047857; }
+.t-dep { background: #fef3c7; color: #b45309; }
+
+/* ---- Validasi: hasil baca otomatis, peran kolom, kelengkapan data ---- */
+.smart-panel { margin: 18px 0; padding: 16px 18px; border: 1px solid var(--gray-200); border-radius: var(--radius-md); background: var(--white); }
+.smart-panel h4 { margin: 0 0 4px; font-size: 1rem; color: var(--slate-900); }
+.smart-panel > p { margin: 0 0 10px; font-size: 0.86rem; color: var(--slate-500); }
+.sp-changes { margin: 0; padding-left: 18px; font-size: 0.88rem; color: var(--slate-700); line-height: 1.6; }
+.role-chip { display: inline-block; font-size: 0.74rem; font-weight: 600; padding: 2px 9px; border-radius: 999px; white-space: nowrap; background: #f3f4f6; color: #4b5563; }
+.role-chip.faktor { background: #dbeafe; color: #1d4ed8; }
+.role-chip.kovariat { background: #d1fae5; color: #047857; }
+.role-chip.dependen { background: #fef3c7; color: #b45309; }
+.concept-label { display: block; font-size: 0.76rem; color: var(--slate-500); margin-top: 2px; }
+.ready-list { display: grid; gap: 8px; }
+.ready-item { border: 1px solid var(--gray-200); border-radius: var(--radius-md); padding: 10px 12px; }
+.ready-item.ok { border-color: #a7f3d0; background: #f0fdf9; }
+.ready-item.no { border-color: #fde68a; background: #fffbeb; }
+.ready-head { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 0.9rem; }
+.ready-head b { color: var(--slate-900); }
+.ready-head span { color: var(--slate-500); font-size: 0.82rem; }
+.ready-status { font-weight: 700; font-size: 0.8rem; }
+.ready-item.ok .ready-status { color: #047857; }
+.ready-item.no .ready-status { color: #b45309; }
+.ready-item ul { margin: 6px 0 0; padding-left: 18px; font-size: 0.84rem; color: var(--slate-700); }
+.addcol { margin-top: 14px; padding: 12px 14px; border: 1px dashed var(--gray-300, #cfcfd6); border-radius: var(--radius-md); font-size: 0.88rem; }
+.addcol-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+.addcol select, .addcol input { padding: 7px 10px; border: 1px solid var(--gray-300, #cfcfd6); border-radius: 8px; font: inherit; background: var(--white); }
+.addcol-msg { margin-top: 8px; font-size: 0.84rem; }
+.addcol-msg.err { color: #b42318; } .addcol-msg.ok { color: #047857; }
+
+.chip-suggest { margin-left: 6px; font-size: 0.68rem; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: #f3f4f6; color: #4b5563; white-space: nowrap; }
+.chip-suggest.faktor { background: #dbeafe; color: #1d4ed8; }
+.chip-suggest.kovariat { background: #d1fae5; color: #047857; }
+.chip-suggest.dependen { background: #fef3c7; color: #b45309; }

@@ -43,7 +43,7 @@ def _box(values: pd.Series) -> dict:
 class InsightService:
 
     @staticmethod
-    def build(df, dependent, independent, covariates, effects, tests) -> dict:
+    def build(df, dependent, independent, covariates, effects, tests, risk_map=None) -> dict:
         data = df[list(dependent) + list(independent) + list(covariates)].copy()
         for c in list(dependent) + list(covariates):
             data[c] = pd.to_numeric(data[c], errors="coerce")
@@ -101,8 +101,16 @@ class InsightService:
                     "r": _f(reg.rvalue), "p": _f(reg.pvalue),
                 })
 
+        overall = {}
+        for dv in dependent:
+            b = _box(data[dv])
+            if b:
+                overall[dv] = {k: b.get(k) for k in ("n", "mean", "q1", "median", "q3", "max")}
+
         return {
             "facts": {
+                "overall": overall,
+                "risk_map": risk_map or [],
                 "n_rows": int(len(df)),
                 "dependent": list(dependent),
                 "independent": list(independent),
