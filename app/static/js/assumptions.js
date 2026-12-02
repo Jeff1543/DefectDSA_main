@@ -265,17 +265,16 @@ document.addEventListener("DOMContentLoaded", () => {
       <div class="as-sum ${bad.length ? "warn" : ""}">
         <h4>${headline}</h4>
         <div class="big">${met.length} / ${met.length + bad.length}</div>
-        <p>asumsi terpenuhi (dari yang dapat diuji${manual.length + na.length ? `; ${manual.length + na.length} lainnya tidak dapat diuji` : ""})</p>
-        <div class="as-bar" aria-hidden="true">${seg(met.length, "b-met")}${seg(bad.length, "b-bad")}${seg(manual.length + na.length, "b-man")}</div>
+        <p>asumsi terpenuhi</p>
+        <div class="as-bar" aria-hidden="true">${seg(met.length, "b-met")}${seg(bad.length, "b-bad")}</div>
         <ul class="as-counts">
-          <li><span>Terpenuhi</span><b>${met.length}</b></li>
-          <li><span>Tidak terpenuhi</span><b>${bad.length}</b></li>
-          <li><span>Tidak dapat diuji</span><b>${manual.length + na.length}</b></li>
           <li><span>Total asumsi</span><b>${total}</b></li>
+          <li><span>Asumsi terpenuhi</span><b>${met.length}</b></li>
+          <li><span>Asumsi tidak terpenuhi</span><b>${bad.length}</b></li>
         </ul>
         ${met.length ? `<div class="as-sub">YANG SUDAH TERPENUHI</div>${list(met)}` : ""}
         ${bad.length ? `<div class="as-sub">YANG PERLU DIPERHATIKAN</div><div class="as-check bad">${list(bad)}</div>` : ""}
-        ${manual.length + na.length ? `<div class="as-sub">TIDAK DAPAT DIUJI</div>${list(manual.concat(na))}` : ""}
+        
       </div>
       <div class="as-sum"><h4>Rekomendasi Sistem</h4><p>${reco}</p></div>`;
 
