@@ -61,7 +61,7 @@ const Insight = (() => {
 
     const tri = triage
       .map(
-        (t) => `<div class="act-tri"><h5>Tingkat prioritas ternak — ${esc(t.variable)}</h5>
+        (t) => `<div class="act-tri"><h5>Urutan penanganan ternak berdasarkan ${esc(t.variable)}</h5>
         <div class="act-tri-rows">${t.levels
           .map((l) => `<div class="act-row lv-${esc(l.level)}"><span class="act-lv">${esc(LEVEL[l.level] || l.level)}</span><div><b>${esc(l.condition)}</b><p>${esc(l.action)}</p></div></div>`)
           .join("")}</div></div>`
@@ -72,16 +72,16 @@ const Insight = (() => {
       .map(
         (a) => `<article class="act-card pr-${esc(a.priority)}">
           <header><span class="act-pr">${esc(LEVEL[a.priority] || a.priority)}</span></header>
-          <p class="act-if"><b>Jika</b> ${esc((a.when || "").replace(/^(jika|bila|ketika)\s+/i, ""))}</p>
+          <p class="act-if"><b>Jika</b> ${esc((a.when || "").replace(/^(jika|bila|kalau|apabila|ketika)\s+/i, ""))}</p>
           <p class="act-then"><b>Maka</b> ${esc((a.then || "").replace(/^maka\s+/i, ""))}</p>
-          ${a.because ? `<p class="act-why">Dasar: ${esc(a.because)}</p>` : ""}
+          ${a.because ? `<p class="act-why">Alasannya: ${esc(a.because)}</p>` : ""}
         </article>`
       )
       .join("");
 
     return `<section class="ins-actions">
-      <h3>Rekomendasi aksi di lapangan</h3>
-      <p class="act-sub">Bukan hanya hasil, tetapi apa yang sebaiknya dilakukan. Skenario di bawah disusun dari angka pada data Anda; sesuaikan dengan SOP peternakan dan konsultasikan ke dokter hewan untuk kasus parah.</p>
+      <h3>Yang sebaiknya Anda lakukan di kandang</h3>
+      <p class="act-sub">Saran di bawah disusun dari data ternak Anda. Sesuaikan dengan kebiasaan di peternakan Anda, dan hubungi dokter hewan bila kondisi ternak parah.</p>
       ${actions.length ? `<div class="act-grid">${acts}</div>` : ""}
       ${tri}
     </section>`;

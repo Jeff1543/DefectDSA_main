@@ -47,12 +47,12 @@ def _concept(name: str) -> str | None:
 
 
 _FACTOR_HINT = {
-    "ketinggian": " Periksa naungan, ventilasi, kebersihan alas kandang, dan pengendalian lalat/kutu di lokasi tersebut.",
-    "waktu": " Jadwalkan pemeriksaan dan penanganan pada waktu itu, dan hindari membiarkan ternak di tempat terbuka pada jam tersebut.",
+    "ketinggian": " Cek apakah kandang teduh, anginnya lancar, alasnya kering dan bersih, serta bebas dari lalat dan kutu.",
+    "waktu": " Lakukan pengecekan dan penanganan pada waktu itu, dan jangan biarkan ternak berjemur di tempat terbuka pada jam tersebut.",
 }
 _COV_HINT = {
-    "suhu": "beri naungan, pastikan air minum selalu cukup, perbaiki ventilasi, dan periksa kulit ternak lebih sering pada hari/jam bersuhu tinggi",
-    "kelembapan": "jaga alas kandang tetap kering, perbaiki drainase dan sirkulasi udara, dan periksa kulit ternak lebih sering saat kelembapan tinggi",
+    "suhu": "beri naungan, pastikan air minum selalu tersedia, perbaiki ventilasi kandang, dan cek kulit ternak lebih sering saat cuaca panas",
+    "kelembapan": "jaga alas kandang tetap kering, perbaiki saluran air dan sirkulasi udara, dan cek kulit ternak lebih sering saat udara lembap",
 }
 
 
@@ -71,7 +71,7 @@ def _relation_notes(assumption_result) -> list[str]:
 
 
 def build_triage(facts: dict | None) -> list[dict]:
-    """Tabel triase berdasarkan sebaran luas defek pada data (kuartil), dihitung dari data, bukan dari AI."""
+    """Tabel prioritas ternak berdasarkan sebaran data (kuartil), dihitung dari data, bukan dari AI."""
 
     out = []
     for dv, o in ((facts or {}).get("overall") or {}).items():
@@ -81,50 +81,55 @@ def build_triage(facts: dict | None) -> list[dict]:
         out.append({
             "variable": dv,
             "levels": [
-                {"level": "tinggi", "condition": f"{dv} ≥ {_n(q3)} (25% teratas pada data Anda)",
-                 "action": "Periksa langsung dalam 1–2 hari, foto dan catat ukuran defek, pisahkan/amati ternaknya, dan konsultasikan ke dokter hewan bila defek meluas atau bernanah."},
-                {"level": "sedang", "condition": f"{dv} antara {_n(med)} dan {_n(q3)}",
-                 "action": "Pantau tiap minggu: ukur ulang defek dan bandingkan. Naikkan ke prioritas tinggi bila ukurannya bertambah pada dua pemeriksaan berturut-turut."},
-                {"level": "rendah", "condition": f"{dv} < {_n(med)} (di bawah nilai tengah)",
-                 "action": "Cukup pemeriksaan rutin; pertahankan kebersihan kandang dan pengelolaan yang sekarang."},
+                {"level": "tinggi", "condition": f"{dv} sebesar {_n(q3)} atau lebih (termasuk 25% yang paling parah di ternak Anda)",
+                 "action": "Periksa langsung dalam 1–2 hari. Foto dan catat ukuran lukanya, pisahkan atau awasi ternaknya, dan hubungi dokter hewan bila lukanya melebar atau bernanah."},
+                {"level": "sedang", "condition": f"{dv} antara {_n(med)} dan {_n(q3)} (tingkat sedang)",
+                 "action": "Cek seminggu sekali: ukur ulang lukanya dan bandingkan dengan sebelumnya. Naikkan jadi prioritas tinggi kalau makin besar pada dua kali pengecekan berturut-turut."},
+                {"level": "rendah", "condition": f"{dv} di bawah {_n(med)} (relatif ringan)",
+                 "action": "Cukup dicek rutin. Jaga kebersihan kandang dan cara perawatan seperti yang sekarang."},
             ],
         })
     return out[:3]
 
 
 def build_actions_fallback(mancova_result, assumption_result, facts) -> list[dict]:
+    """Skenario Jika-Maka dalam bahasa sehari-hari, ditujukan langsung kepada peternak."""
+
     facts = facts or {}
     actions = []
     effects = [e for e in mancova_result.get("effects", []) if e.get("effect_type") != "intercept"]
     dvs = mancova_result.get("dependent_vars") or []
-    dv_text = _join(dvs) or "defek"
+    dv_text = _join(dvs) or "kelainan kulit"
 
     def add(priority, when, then, because):
         actions.append({"priority": priority, "when": when, "then": then, "because": because})
 
-    # 1. faktor
+    # 1. pengelompokan (ketinggian, waktu, dsb.)
     for e in effects:
         if e.get("effect_type") != "factor":
             continue
-        label, ok, p = e["effect_label"], e.get("significant"), e.get("p_value")
+        label, ok = e["effect_label"], e.get("significant")
         facs = [f for f in facts.get("factors", []) if f["factor"] == label and f.get("diff") is not None]
         if ok and facs:
             f = facs[0]
             top = next(g["mean"] for g in f["groups"] if g["label"] == f["top"])
             low = next(g["mean"] for g in f["groups"] if g["label"] == f["low"])
-            pct = f", sekitar {_n(abs(f['diff_pct']), 1)}%" if f.get("diff_pct") is not None else ""
+            pct = f" (lebih tinggi sekitar {_n(abs(f['diff_pct']), 0)}%)" if f.get("diff_pct") is not None else ""
             add("tinggi",
-                f"Ternak berada pada {label} “{f['top']}” (rata-rata {f['dv']} {_n(top)}, tertinggi; di “{f['low']}” hanya {_n(low)})",
-                f"Jadikan {label} “{f['top']}” prioritas pemeriksaan kulit, dan samakan pengelolaan dengan “{f['low']}” sebagai pembanding terbaik."
-                + _FACTOR_HINT.get(_concept(label), " Cari perbedaan kondisi pengelolaan antara dua kelompok itu."),
-                f"{label} berpengaruh signifikan ({_p(p)}); selisih rata-rata {_n(f['diff'])}{pct}.")
+                f"Ternak Anda berada pada {label} “{f['top']}”",
+                f"Utamakan pemeriksaan kulit ternak di {label} “{f['top']}”, karena di sana kondisinya paling berat. "
+                f"Lihat apa yang berbeda dengan “{f['low']}” (yang paling ringan), lalu tiru cara perawatan di sana."
+                + _FACTOR_HINT.get(_concept(label), " Cari tahu apa yang berbeda dalam cara merawat ternak di kedua kelompok itu."),
+                f"Rata-rata {f['dv']} di “{f['top']}” sebesar {_n(top)}, sedangkan di “{f['low']}” hanya {_n(low)}{pct}. "
+                "Bedanya cukup jelas dan bukan sekadar kebetulan.")
         elif not ok:
             add("pantau",
-                f"Bila memutuskan tindakan berdasarkan {label}",
-                f"Jangan jadikan {label} dasar keputusan: pada data ini belum terbukti berpengaruh. Alihkan tenaga ke faktor yang signifikan, dan tambah data bila ingin memastikan.",
-                f"{label} tidak signifikan ({_p(p)}).")
+                f"Kalau Anda berencana mengatur ternak berdasarkan {label}",
+                f"Tidak perlu. Pada data ini {label} belum terlihat membuat perbedaan, jadi fokuskan tenaga dan biaya pada hal lain yang sudah terbukti. "
+                "Bila ingin lebih yakin, tambah data ternak yang dicatat.",
+                f"Perbedaan antar {label} yang terlihat kemungkinan hanya kebetulan.")
 
-    # 2. kovariat
+    # 2. kondisi lingkungan (suhu, kelembapan, dsb.)
     rels = {}
     for c in facts.get("covariate_relations", []):
         rels.setdefault(c["cov"], []).append(c)
@@ -136,34 +141,38 @@ def build_actions_fallback(mancova_result, assumption_result, facts) -> list[dic
         if not c:
             continue
         up = c["r"] > 0
-        hint = _COV_HINT.get(_concept(label), f"pantau dan kendalikan {label} bila memungkinkan")
-        slope = f" (setiap +1 satuan {label}, {c['dv']} ≈ {'naik' if c['slope'] > 0 else 'turun'} {_n(abs(c['slope']), 3)})" if c.get("slope") else ""
+        hint = _COV_HINT.get(_concept(label), f"pantau {label} dan usahakan dikendalikan bila memungkinkan")
+        slope = (f" Setiap {label} naik 1 satuan, {c['dv']} kira-kira {'naik' if c['slope'] > 0 else 'turun'} {_n(abs(c['slope']), 3)}."
+                 if c.get("slope") else "")
         add("sedang",
-            f"{label} {'tinggi' if up else 'rendah'}",
-            f"{hint[0].upper() + hint[1:]}." if up else f"Waspadai periode/area dengan {label} rendah: periksa kulit ternak lebih sering di sana.",
-            f"{label} berhubungan {'positif' if up else 'negatif'} dengan {c['dv']} (r = {_n(c['r'])}){slope}.")
+            f"{label} sedang {'tinggi' if up else 'rendah'}",
+            f"Sebaiknya {hint}." if up else f"Waspadai waktu atau area dengan {label} rendah: cek kulit ternak lebih sering di sana.",
+            f"Makin {'tinggi' if up else 'rendah'} {label}, {c['dv']} cenderung makin besar.{slope}" if up
+            else f"Makin rendah {label}, {c['dv']} cenderung makin besar.{slope}")
 
     # 3. bagian tubuh berisiko
     for r in (facts.get("risk_map") or []):
         if r.get("risk_level") == "high":
             add("tinggi",
-                f"Defek terlihat di bagian {r['location']} (rata-rata {_n(r['mean_area_cm2'])} cm², risiko tinggi)",
-                f"Periksa bagian {r['location']} lebih dulu pada setiap kunjungan dan foto tiap pemeriksaan. Bila luasnya bertambah pada dua pemeriksaan berturut-turut, konsultasikan ke dokter hewan.",
-                f"Rata-rata luas defek {r['location']} jauh di atas rata-rata bagian tubuh lain pada data ini.")
+                f"Ada kelainan kulit di bagian {r['location']}",
+                f"Cek bagian {r['location']} lebih dulu setiap kali memeriksa ternak dan foto untuk dibandingkan. "
+                "Kalau makin luas pada dua kali pengecekan berturut-turut, hubungi dokter hewan.",
+                f"Rata-rata luas kelainan di {r['location']} sebesar {_n(r['mean_area_cm2'])} cm², jauh lebih besar daripada bagian tubuh lain.")
 
-    # 4. asumsi
+    # 4. kualitas data
     bad = [t["label"] for t in (assumption_result or {}).get("tests", []) if t.get("status") == "not_met"]
     if bad:
         add("pantau",
-            f"Asumsi {_join(bad)} tidak terpenuhi",
-            "Anggap hasil sebagai petunjuk awal, tunda keputusan besar (misalnya memindahkan ternak), perbaiki data/coba transformasi, lalu uji ulang.",
-            "Asumsi yang tidak terpenuhi membuat nilai p kurang dapat dipercaya.")
+            "Kualitas data belum cukup rapi untuk dijadikan patokan",
+            "Anggap hasil ini gambaran awal saja dan jangan ambil keputusan besar dulu, misalnya memindahkan ternak. "
+            "Rapikan pencatatan, tambah jumlah ternak yang dicatat, lalu analisis ulang.",
+            "Data belum memenuhi syarat analisis, sehingga hasilnya bisa kurang tepat.")
 
     if not any(a["priority"] in ("tinggi", "sedang") for a in actions):
         add("pantau",
-            f"Bila {dv_text} pada ternak mulai meningkat",
-            "Belum ada faktor yang terbukti berpengaruh, jadi gunakan tabel triase di atas: tindak lanjuti ternak yang masuk kategori tinggi dulu, dan tetap catat data tiap kunjungan.",
-            "Tidak ada pengaruh signifikan pada data ini.")
+            f"Kalau {dv_text} pada ternak mulai bertambah",
+            "Belum ada hal yang terbukti jadi penyebabnya pada data ini. Pakai tabel urutan penanganan di bawah ini: tangani ternak berprioritas tinggi lebih dulu, dan tetap catat data setiap kunjungan.",
+            "Belum ada perbedaan yang jelas pada data ini.")
 
     order = {"tinggi": 0, "sedang": 1, "pantau": 2}
     return sorted(actions, key=lambda a: order.get(a["priority"], 9))[:8]
@@ -278,7 +287,7 @@ ATURAN:
 6. Jelaskan status uji asumsi secara awam. Jika ada asumsi yang tidak terpenuhi, jelaskan dampaknya terhadap kepercayaan hasil dan sarankan langkah (mis. transformasi data, periksa pencilan, tambah sampel).
 7. Bila ada transformasi data, sebutkan bahwa uji dilakukan pada data yang sudah ditransformasi sedangkan rata-rata di atas dalam satuan asli.
 8. Bila "metode" adalah Regresi Linier: kovariat adalah PREDIKTOR (bukan pengendali). Jelaskan R² (berapa persen keragaman variabel dependen yang dijelaskan model), arti koefisien b (perubahan variabel dependen per kenaikan 1 satuan prediktor, prediktor lain tetap), arah hubungan, dan prediktor mana yang signifikan. Jangan menyebut faktor, kelompok, atau post-hoc.
-9. REKOMENDASI AKSI (penting): pengguna adalah orang lapangan, jadi jangan berhenti pada deskripsi. Tulis "actions" berupa 4-8 skenario berpola JIKA-MAKA yang konkret dan dapat dikerjakan, diurutkan dari prioritas tertinggi. Setiap skenario: "priority" (tinggi/sedang/pantau), "when" (kondisi di lapangan atau pada data, memakai kelompok/angka dari DATA), "then" (tindakan jelas: apa, di mana, kapan/seberapa sering), "because" (dasar singkat dari hasil analisis, sebut angkanya). Gunakan "sebaiknya/pertimbangkan", jangan mendiagnosis penyakit; untuk kondisi parah sarankan konsultasi dokter hewan. Jangan menyarankan tindakan yang tidak punya dasar pada DATA. Bila efek tidak signifikan, katakan bahwa faktor itu tidak perlu dijadikan dasar keputusan.
+9. REKOMENDASI AKSI (penting): pembaca utama adalah PETERNAK di lapangan, bukan peneliti. Jadi jangan berhenti pada deskripsi; tulis \"actions\" berupa 4-8 skenario berpola JIKA-MAKA yang konkret dan bisa langsung dikerjakan peternak sendiri, diurutkan dari prioritas tertinggi. Setiap skenario: \"priority\" (tinggi/sedang/pantau), \"when\" (situasi yang bisa dilihat atau dialami peternak di kandang, memakai kelompok/angka dari DATA), \"then\" (tindakan yang dilakukan peternak: apa, di mana, seberapa sering; 1-2 kalimat pendek), \"because\" (SATU kalimat alasan sederhana; boleh menyebut angka rata-rata). BAHASA untuk actions: tulis seperti sesama peternak yang saling memberi saran, dengan kata sehari-hari dan kalimat pendek. DILARANG memakai istilah statistik di \"when\", \"then\", dan \"because\" (p-value, nilai p, signifikan, kovariat, faktor, asumsi, korelasi, koefisien, r, uji, H0, variabel dependen). Gantilah: \"signifikan\" jadi \"bedanya jelas, bukan kebetulan\"; \"tidak signifikan\" jadi \"belum terlihat bedanya\"; kovariat/faktor cukup disebut dengan nama aslinya (mis. suhu, ketinggian kandang). Contoh nada yang diinginkan: when \"Kalau kandang Anda berada di ketinggian rendah\", then \"Periksa kulit ternak di sana lebih dulu, pastikan kandang teduh dan alasnya kering.\", because \"Rata-rata luas lukanya paling besar di sana (12,5 cm², dibanding 7,1 cm² di tempat lain).\" Gunakan \"sebaiknya/pertimbangkan\", jangan mendiagnosis penyakit; untuk kondisi parah sarankan menghubungi dokter hewan. Jangan menyarankan tindakan yang tidak punya dasar pada DATA. Bila suatu hal belum terbukti berpengaruh, katakan dengan kata sederhana bahwa hal itu tidak perlu dijadikan dasar keputusan.
 10. "relation_notes": jelaskan dengan bahasa awam apa yang ditunjukkan scatterplot hubungan antar variabel yang dipilih (lihat "hubungan_variabel"): pasangan mana yang saling bergantung (r, arah, kekuatan) dan mana yang saling bebas, lalu KAITKAN dengan hasil analisis (misalnya kovariat yang berhubungan kuat dan signifikan pada hasil, atau hubungan yang ada tetapi tidak signifikan setelah faktor lain dikendalikan). Satu-dua kalimat per pasangan penting, maksimal 6 butir. Bila ada pasangan kovariat dengan |r| ≥ 0,8, peringatkan multikolinearitas.
 11. Jawab HANYA dengan satu objek JSON valid (tanpa teks lain, tanpa markdown) dengan bentuk:
 {{
